@@ -3,10 +3,11 @@
 Proxmox LXC scripts for the API (VMID 7201), Angular app (VMID 7202), and marketing site (VMID 7203). Full runbook: [Docs/deployment-proxmox.md](../Docs/deployment-proxmox.md).
 
 ```
+deploy.sh                          # repo-root wrapper for deploy-all.sh
 deployment/
 ├── prepare-artifacts.sh           # JAR + SQL migrations + frontend zip
 ├── prepare-website-artifact.sh    # Vite MPA → website-dist.tar.gz
-├── deploy-all.sh                  # optional --build, then API then app
+├── deploy-all.sh                  # optional --build; --all also deploys the website
 ├── artifacts/                     # gitignored build output
 └── proxmox/
     ├── deployment.conf
@@ -15,6 +16,14 @@ deployment/
     ├── deploy-website.sh
     └── ...                        # Tailscale / pct helpers (same pattern as MoneyTree)
 ```
+
+From the repo root:
+
+```bash
+./deploy.sh --all --build --accept-defaults
+```
+
+Or:
 
 ```bash
 ./deployment/prepare-artifacts.sh

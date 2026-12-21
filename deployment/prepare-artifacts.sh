@@ -6,6 +6,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/ensure-linux-bash.sh
 source "${SCRIPT_DIR}/lib/ensure-linux-bash.sh"
 ensure_linux_bash "$@"
+# shellcheck source=lib/windows-build.sh
+source "${SCRIPT_DIR}/lib/windows-build.sh"
 
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 ARTIFACTS_DIR="${SCRIPT_DIR}/artifacts"
@@ -27,6 +29,8 @@ ideate_setup_build_tooling() {
     ln -sfn "${win_jdk}/bin/javac.exe" "${fake_home}/bin/javac" 2>/dev/null || true
     export JAVA_HOME="$fake_home"
     log_info "Using Windows JDK 25 via ${JAVA_HOME} -> ${win_jdk}"
+  elif [[ -d "/usr/lib/jvm/java-25-openjdk-amd64" ]]; then
+    export JAVA_HOME="/usr/lib/jvm/java-25-openjdk-amd64"
   elif [[ -d "/usr/lib/jvm/java-25-openjdk" ]]; then
     export JAVA_HOME="/usr/lib/jvm/java-25-openjdk"
   elif [[ -d "/c/Program Files/Microsoft/jdk-25.0.3.9-hotspot" ]]; then
@@ -35,8 +39,9 @@ ideate_setup_build_tooling() {
   if [[ -n "${JAVA_HOME:-}" ]]; then
     export PATH="${shim}:${JAVA_HOME}/bin:${PATH}"
   fi
-  local win_node="/mnt/c/nvm4w/nodejs"
-  if [[ -x "${win_node}/node.exe" ]]; then
+  local win_node=""
+  win_node="$(ideate_windows_node_wsl || true)"
+  if [[ -n "$win_node" && -x "${win_node}/node.exe" ]]; then
     cat > "${shim}/node" <<EOF
 #!/bin/bash
 exec "${win_node}/node.exe" "\$@"
@@ -89,7 +94,9 @@ ideate_ensure_windows_maven() {
 
 ideate_run_windows_cmd() {
   local script="$1"
-  local bat="/mnt/c/Users/rajar/AppData/Local/Temp/ideate-win-$$.cmd"
+  local win_temp
+  win_temp="$(ideate_windows_temp_wsl)"
+  local bat="${win_temp}/ideate-win-$$.cmd"
   printf '@echo off\r\n%s\r\n' "$script" >"$bat"
   local win_bat
   win_bat="$(ideate_to_win_path "$bat")"
@@ -97,6 +104,21 @@ ideate_run_windows_cmd() {
   local rc=$?
   rm -f "$bat"
   return "$rc"
+}
+
+ideate_ensure_unix_mvnw() {
+  local mvnw="${BACKEND_DIR}/mvnw"
+  if [[ ! -f "$mvnw" ]]; then
+    log_error "Maven wrapper not found at ${mvnw}"
+    exit 1
+  fi
+  # Git for Windows with core.autocrlf=true checks mvnw out as CRLF.
+  # WSL then fails with: ./mvnw: cannot execute: required file not found
+  if grep -q $'\r' "$mvnw"; then
+    log_info "Converting backend/mvnw to LF line endings"
+    sed -i 's/\r$//' "$mvnw"
+  fi
+  chmod +x "$mvnw" 2>/dev/null || true
 }
 
 ideate_maven_package() {
@@ -110,19 +132,23 @@ ideate_maven_package() {
     log_info "Building backend with Windows Maven (java.exe cannot load /mnt/c Maven classpaths)"
     ideate_run_windows_cmd "set \"JAVA_HOME=${win_java}\" && set \"Path=%JAVA_HOME%\\bin;%Path%\" && \"${win_mvn}\" -f \"${win_backend}\\pom.xml\" -DskipTests clean package"
   else
+    ideate_ensure_unix_mvnw
     (
       cd "$BACKEND_DIR"
-      ./mvnw -q -DskipTests package
+      bash ./mvnw -q -DskipTests package
     )
   fi
 }
 
 ideate_ng_build() {
-  if [[ -x /mnt/c/nvm4w/nodejs/node.exe ]]; then
-    local win_ui win_node bat
+  local win_node_wsl=""
+  win_node_wsl="$(ideate_windows_node_wsl || true)"
+  if [[ -n "$win_node_wsl" ]]; then
+    local win_ui win_node bat win_temp
     win_ui="$(ideate_to_win_path "$UI_DIR")"
-    win_node='C:\nvm4w\nodejs'
-    bat="/mnt/c/Users/rajar/AppData/Local/Temp/ideate-ng-build.cmd"
+    win_node="$(ideate_to_win_path "$win_node_wsl")"
+    win_temp="$(ideate_windows_temp_wsl)"
+    bat="${win_temp}/ideate-ng-build.cmd"
     log_info "Building Angular with Windows Node"
     # One statement per line. Unquoted @angular paths in cmd.exe skip the build.
     cat > "$bat" <<EOF
@@ -162,7 +188,6 @@ ideate_setup_build_tooling
 java -version
 
 log_info "Building backend JAR..."
-chmod +x "${BACKEND_DIR}/mvnw" 2>/dev/null || true
 ideate_maven_package
 
 JAR_SRC="$(find "${BACKEND_DIR}/target" -maxdepth 1 -type f -name 'ideate-backend-*.jar' ! -name '*-sources.jar' ! -name '*-plain.jar' ! -name '*.original' | head -n1)"

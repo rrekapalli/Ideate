@@ -17,5 +17,8 @@ if [[ -f .env ]]; then
   set +a
 fi
 cd "$ROOT/backend"
+if grep -q $'\r' mvnw; then
+  sed -i 's/\r$//' mvnw
+fi
 chmod +x mvnw 2>/dev/null || true
-./mvnw spring-boot:run
+bash ./mvnw spring-boot:run

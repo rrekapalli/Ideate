@@ -6,6 +6,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/ensure-linux-bash.sh
 source "${SCRIPT_DIR}/lib/ensure-linux-bash.sh"
 ensure_linux_bash "$@"
+# shellcheck source=lib/windows-build.sh
+source "${SCRIPT_DIR}/lib/windows-build.sh"
 
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 SITE_DIR="${ROOT_DIR}/ideate-website"
@@ -18,8 +20,9 @@ log_success() { echo "[OK] $*"; }
 ideate_setup_node() {
   local shim="/tmp/ideate-website-build-bin"
   mkdir -p "$shim"
-  local win_node="/mnt/c/nvm4w/nodejs"
-  if [[ -x "${win_node}/node.exe" ]]; then
+  local win_node=""
+  win_node="$(ideate_windows_node_wsl || true)"
+  if [[ -n "$win_node" && -x "${win_node}/node.exe" ]]; then
     cat > "${shim}/node" <<EOF
 #!/bin/bash
 exec "${win_node}/node.exe" "\$@"
@@ -39,11 +42,14 @@ ideate_to_win_path() {
 }
 
 ideate_website_build() {
-  if [[ -x /mnt/c/nvm4w/nodejs/node.exe ]]; then
-    local win_site win_node bat
+  local win_node_wsl=""
+  win_node_wsl="$(ideate_windows_node_wsl || true)"
+  if [[ -n "$win_node_wsl" ]]; then
+    local win_site win_node bat win_temp
     win_site="$(ideate_to_win_path "$SITE_DIR")"
-    win_node='C:\nvm4w\nodejs'
-    bat="/mnt/c/Users/rajar/AppData/Local/Temp/ideate-website-build.cmd"
+    win_node="$(ideate_to_win_path "$win_node_wsl")"
+    win_temp="$(ideate_windows_temp_wsl)"
+    bat="${win_temp}/ideate-website-build.cmd"
     log_info "Building marketing site with Windows Node"
     cat > "$bat" <<EOF
 @echo off
@@ -52,8 +58,11 @@ cd /d "${win_site}"
 if errorlevel 1 exit /b 1
 if not exist node_modules\\.bin\\vite.cmd npm.cmd ci
 if errorlevel 1 exit /b 1
+echo [INFO] Running npm.cmd run build
 call npm.cmd run build
-exit /b %ERRORLEVEL%
+if errorlevel 1 exit /b 1
+if not exist output\\index.html exit /b 1
+exit /b 0
 EOF
     unix2dos "$bat" 2>/dev/null || sed -i 's/\r$//;s/$/\r/' "$bat"
     /mnt/c/Windows/System32/cmd.exe /c "$(ideate_to_win_path "$bat")"

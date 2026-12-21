@@ -38,20 +38,19 @@ Writes `deployment/artifacts/ideate-api.jar`, `database-migrations/`, and `ideat
 
 ## Deploy
 
-First time (create LXCs):
+From the repo root in WSL. `--all` deploys the API, Angular app, and marketing website:
 
 ```bash
-./deployment/proxmox/deploy-api.sh --accept-defaults --recreate
-./deployment/proxmox/deploy-app.sh --accept-defaults --recreate
+./deploy.sh --all --build --recreate --accept-defaults
 ```
 
-Or:
+`./deploy.sh` forwards to `./deployment/deploy-all.sh`. First time (create LXCs) use `--recreate`. Later updates omit `--recreate` and keep the containers:
 
 ```bash
-./deployment/deploy-all.sh --build --recreate --accept-defaults
+./deploy.sh --all --build --accept-defaults
 ```
 
-Later updates (push artifacts, restart, keep the containers):
+Or deploy each role:
 
 ```bash
 ./deployment/prepare-artifacts.sh
