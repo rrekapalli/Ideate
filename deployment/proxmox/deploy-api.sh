@@ -104,7 +104,7 @@ DB_PASSWORD=${DB_PASSWORD}
 IDEATE_AUTH_ENABLED=${IDEATE_AUTH_ENABLED:-false}
 IDEATE_DEV_ACCOUNT_ID=${IDEATE_DEV_ACCOUNT_ID:-acct_local_dev}
 IDEATE_DEV_EMAIL=${IDEATE_DEV_EMAIL:-dev@localhost}
-IDEATE_DEV_NAME=${IDEATE_DEV_NAME:-Local Thinker}
+IDEATE_DEV_NAME="${IDEATE_DEV_NAME:-Local Thinker}"
 IDEATE_DEV_CREDITS=${IDEATE_DEV_CREDITS:-10000}
 IDEATE_MIGRATIONS_PATH=${APP_DIR}/database-migrations
 IDEATE_CORS_ORIGINS=${CORS_ORIGINS}
@@ -132,7 +132,7 @@ cat > "$START_TEMP" <<EOF
 #!/bin/bash
 set -euo pipefail
 cd ${APP_DIR}
-exec java -jar ${APP_DIR}/ideate-api.jar
+exec java -jar ${APP_DIR}/ideate-api.ja
 EOF
 ideate_push_file "$VMID" "$START_TEMP" "${APP_DIR}/start.sh"
 rm -f "$START_TEMP"

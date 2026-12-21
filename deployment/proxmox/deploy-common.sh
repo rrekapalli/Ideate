@@ -26,10 +26,15 @@ ideate_load_config() {
   if [[ -f "$env_file" ]]; then
     set -a
     while IFS= read -r line || [[ -n "$line" ]]; do
+      line="${line%$'\r'}"
       [[ "$line" =~ ^[[:space:]]*# ]] && continue
-      [[ -z "${line// }" ]] && continue
+      [[ -z "${line//[[:space:]]/}" ]] && continue
       [[ "$line" != *=* ]] && continue
-      eval "export $line" 2>/dev/null || true
+      local key="${line%%=*}"
+      local val="${line#*=}"
+      key="${key#"${key%%[![:space:]]*}"}"
+      key="${key%"${key##*[![:space:]]}"}"
+      export "$key=$val"
     done < "$env_file"
     set +a
   fi
@@ -210,7 +215,7 @@ ideate_push_file() {
   local src_size
   src_size=$(stat -c%s "$src" 2>/dev/null || stat -f%z "$src")
   if [[ "${USE_REMOTE_PROXMOX:-false}" != true ]]; then
-    local dst_dir
+    local dst_di
     dst_dir=$(dirname "$dst")
     pct exec "$vmid" -- mkdir -p "$dst_dir"
     if [[ "$src_size" -ge 1048576 ]]; then
@@ -226,7 +231,7 @@ ideate_push_file() {
   else
     scp $PROXMOX_SSH_OPTS "$src" "${PROXMOX_USER}@${PROXMOX_HOST}:${temp_file}" || return 1
   fi
-  local dst_dir
+  local dst_di
   dst_dir=$(dirname "$dst")
   _pct_remote "pct exec $vmid -- mkdir -p ${dst_dir}" || true
   _pct_remote "pct exec $vmid -- rm -f ${dst}" || true
@@ -296,6 +301,69 @@ ideate_restore_magicdns() {
   proxmox_exec_in_container "$vmid" "printf 'nameserver 100.100.100.100\\nnameserver 8.8.8.8\\nnameserver 8.8.4.4\\nsearch ${search}\\n' > /etc/resolv.conf && chmod 644 /etc/resolv.conf" || true
 }
 
+ideate_vmid_for_health_host() {
+  local host="$1"
+  case "$host" in
+    "${API_HOST:-ideate-api.tailce422e.ts.net}") echo "${API_VMID:-7201}" ;;
+    "${APP_HOST:-ideate.tailce422e.ts.net}"|"${FRONTEND_HOST:-ideate.tailce422e.ts.net}") echo "${APP_VMID:-7202}" ;;
+    "${WEBSITE_HOST:-ideate-web.tailce422e.ts.net}") echo "${WEBSITE_VMID:-7203}" ;;
+    *) echo "" ;;
+  esac
+}
+
+ideate_parse_health_url() {
+  local url="$1"
+  IDEATE_HEALTH_SCHEME="${url%%://*}"
+  local rest="${url#*://}"
+  local hostport="${rest%%/*}"
+  IDEATE_HEALTH_PATH="/${rest#*/}"
+  [[ "$rest" == "$hostport" ]] && IDEATE_HEALTH_PATH="/"
+  IDEATE_HEALTH_HOST="${hostport%%:*}"
+  if [[ "$hostport" == *:* ]]; then
+    IDEATE_HEALTH_PORT="${hostport##*:}"
+  elif [[ "$IDEATE_HEALTH_SCHEME" == "https" ]]; then
+    IDEATE_HEALTH_PORT=443
+  else
+    IDEATE_HEALTH_PORT=80
+  fi
+}
+
+ideate_curl_health() {
+  local url="$1"
+  if curl -sf --max-time 8 "$url" >/dev/null 2>&1; then
+    return 0
+  fi
+
+  ideate_parse_health_url "$url"
+  local vmid
+  vmid="$(ideate_vmid_for_health_host "$IDEATE_HEALTH_HOST")"
+  [[ -n "$vmid" ]] || return 1
+
+  # WSL often cannot resolve Tailscale MagicDNS. Probe the container directly.
+  if proxmox_exec_in_container "$vmid" "curl -sf --max-time 5 http://127.0.0.1:${IDEATE_HEALTH_PORT}${IDEATE_HEALTH_PATH}" >/dev/null 2>&1; then
+    return 0
+  fi
+
+  local ips ip fallback
+  ips="$(proxmox_exec_in_container "$vmid" "hostname -I" 2>/dev/null || true)"
+  for ip in $ips; do
+    [[ "$ip" == *:* ]] && continue
+    if [[ "$IDEATE_HEALTH_PORT" == "80" || "$IDEATE_HEALTH_PORT" == "443" ]]; then
+      fallback="${IDEATE_HEALTH_SCHEME}://${ip}${IDEATE_HEALTH_PATH}"
+    else
+      fallback="${IDEATE_HEALTH_SCHEME}://${ip}:${IDEATE_HEALTH_PORT}${IDEATE_HEALTH_PATH}"
+    fi
+    if [[ "$IDEATE_HEALTH_SCHEME" == "https" ]]; then
+      curl -ksf --max-time 8 -H "Host: ${IDEATE_HEALTH_HOST}" "$fallback" >/dev/null 2>&1 && return 0
+      ideate_host_exec "curl -ksf --max-time 5 -H 'Host: ${IDEATE_HEALTH_HOST}' '$fallback'" >/dev/null 2>&1 && return 0
+    else
+      curl -sf --max-time 8 -H "Host: ${IDEATE_HEALTH_HOST}" "$fallback" >/dev/null 2>&1 && return 0
+      ideate_host_exec "curl -sf --max-time 5 -H 'Host: ${IDEATE_HEALTH_HOST}' '$fallback'" >/dev/null 2>&1 && return 0
+    fi
+  done
+  return 1
+}
+
 ideate_wait_for_health() {
   local url="$1"
   local attempts="${2:-36}"
@@ -303,8 +371,13 @@ ideate_wait_for_health() {
   local i
   log_info "Waiting for health: $url"
   for ((i=1; i<=attempts; i++)); do
-    if curl -sf "$url" >/dev/null 2>&1; then
-      log_success "Healthy: $url"
+    if ideate_curl_health "$url"; then
+      if curl -sf --max-time 8 "$url" >/dev/null 2>&1; then
+        log_success "Healthy: $url"
+      else
+        log_success "Healthy via container probe: $url"
+        log_warn "This machine could not resolve or reach the MagicDNS URL. Tailnet clients can still use it."
+      fi
       return 0
     fi
     sleep "$sleep_secs"
