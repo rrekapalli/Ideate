@@ -200,7 +200,9 @@
             [messages]="talkTree()"
             [pathIds]="pathIds()"
             [cards]="graph().nodes"
+            [camera]="talkMapCamera()"
             (select)="openTalkNode($event)"
+            (cameraChange)="onTalkMapCamera($event)"
           />
         } @else if (tab.kind === 'brief') {
           <ideate-brief-page

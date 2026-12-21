@@ -79,7 +79,7 @@ import { deriveExplorerHome } from '../persona/explorer-home';
 import { ExplorerHomeComponent } from '../persona/explorer-home.component';
 import { assumptionBreaks, deriveProductHome } from '../persona/product-home';
 import { ProductHomeComponent } from '../persona/product-home.component';
-import { readResume, writeResume } from '../persona/workspace-resume';
+import { readResume, readTalkResume, writeResume, writeTalkResume, type TalkMapCamera } from '../persona/workspace-resume';
 import { INCLUDE_USER_NOTE_IN_AI_KEY, USER_NOTE_KEY, cardUserNote, includeCardNoteInAi } from '../cards/card-note';
 
 type EditorTab =
@@ -199,6 +199,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   talkRoots = signal<TalkRoot[]>([]);
   talkRootId = signal<string | null>(null);
   talkTipId = signal<string | null>(null);
+  talkMapCamera = signal<TalkMapCamera | null>(null);
   talkTree = signal<TranscriptMessage[]>([]);
   talkParentId = signal<string | null>(null);
   annotations = signal<TranscriptAnnotation[]>([]);
@@ -252,6 +253,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   ngOnInit() {
     this.restoreChrome();
     this.workspaceId = this.route.snapshot.paramMap.get('id') ?? '';
+    this.restoreTalkResume();
     const objectId = this.route.snapshot.paramMap.get('objectId');
     this.subs.add(this.canvasBridge.studentAction$.subscribe((ev) => this.onStudentAction(ev.object, ev.action)));
     this.subs.add(this.canvasBridge.inventorAction$.subscribe((ev) => this.onInventorAction(ev.object, ev.action)));
@@ -436,6 +438,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   selectEditorTab(i: number) {
     this.activeTab.set(i);
     this.syncSettingsNav();
+    this.persistTalkResume();
   }
 
   toggleSettings() {
@@ -721,6 +724,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     this.tabs.set(next);
     this.activeTab.set(Math.min(this.activeTab(), Math.max(0, next.length - 1)));
     this.syncSettingsNav();
+    this.persistTalkResume();
   }
 
   focusObject(object: IdeaObject) {
@@ -2030,6 +2034,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
           this.transcript.set(t);
           const tip = t.at(-1)?.id ?? this.talkTipId();
           if (tip) this.talkTipId.set(tip);
+          this.persistTalkResume();
           this.scrollChat();
         });
       this.api.talkTree(this.workspaceId, branchId, this.talkRootId() ?? undefined, true)
@@ -2044,16 +2049,67 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     const idx = tabs.findIndex((t) => t.kind === kind);
     if (idx >= 0) {
       this.activeTab.set(idx);
+      this.persistTalkResume();
       return;
     }
     this.tabs.set([...tabs, { kind }]);
     this.activeTab.set(this.tabs().length - 1);
+    this.persistTalkResume();
+  }
+
+  onTalkMapCamera(camera: TalkMapCamera) {
+    this.talkMapCamera.set(camera);
+    this.persistTalkResume();
+  }
+
+  private restoreTalkResume() {
+    const saved = readTalkResume(localStorage, this.workspaceId);
+    if (!saved) {
+      return;
+    }
+    if (saved.talkRootId) {
+      this.talkRootId.set(saved.talkRootId);
+    }
+    if (saved.talkTipId) {
+      this.talkTipId.set(saved.talkTipId);
+    }
+    this.talkMapCamera.set(saved.talkMapCamera);
+    const next: EditorTab[] = [{ kind: 'graph' }];
+    for (const kind of saved.centerKinds) {
+      if (!next.some((t) => t.kind === kind)) {
+        next.push({ kind });
+      }
+    }
+    if (saved.activeCenter === 'settings') {
+      next.push({ kind: 'settings' });
+    }
+    this.tabs.set(next);
+    const idx = next.findIndex((t) => t.kind === saved.activeCenter);
+    this.activeTab.set(idx >= 0 ? idx : 0);
+  }
+
+  private persistTalkResume() {
+    if (!this.workspaceId) {
+      return;
+    }
+    const kinds = this.tabs()
+      .map((t) => t.kind)
+      .filter((k): k is 'talk' | 'brief' | 'compare' => k === 'talk' || k === 'brief' || k === 'compare');
+    const active = this.currentTab()?.kind;
+    writeTalkResume(localStorage, this.workspaceId, {
+      centerKinds: kinds,
+      activeCenter: active === 'talk' || active === 'brief' || active === 'compare' || active === 'settings' ? active : 'graph',
+      talkRootId: this.talkRootId(),
+      talkTipId: this.talkTipId(),
+      talkMapCamera: this.talkMapCamera(),
+    });
   }
 
   pickTalkRoot(root: TalkRoot) {
     this.talkRootId.set(root.id);
     this.talkTipId.set(root.activeTipId ?? null);
     this.talkParentId.set(null);
+    this.persistTalkResume();
     this.refreshTalk();
   }
 
@@ -2068,6 +2124,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   openTalkNode(m: TranscriptMessage) {
     this.talkTipId.set(m.id);
     this.talkParentId.set(null);
+    this.persistTalkResume();
     if (m.talkRootId) {
       this.api.setTalkTip(this.workspaceId, m.talkRootId, m.id).subscribe();
     }

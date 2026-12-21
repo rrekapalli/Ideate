@@ -9,6 +9,7 @@ import {
   initializeModel,
   provideNgDiagram,
   type SelectionChangedEvent,
+  type ViewportChangedEvent,
 } from 'ng-diagram';
 import { inject } from '@angular/core';
 import { MtButtonComponent } from '@ideate/ui';
@@ -32,12 +33,13 @@ import { TalkMapNodeComponent } from './talk-map-node.component';
         [nodeTemplateMap]="nodeTemplates"
         [edgeTemplateMap]="edgeTemplates"
         (selectionChanged)="onSelect($event)"
+        (viewportChanged)="onViewport($event)"
         (diagramInit)="fit()"
       >
         <ng-diagram-background type="grid" />
       </ng-diagram>
       <div class="zoom-bar">
-        <mt-button size="sm" variant="outlined" label="Fit" (clicked)="fit()" />
+        <mt-button size="sm" variant="outlined" label="Fit" (clicked)="fitToContent()" />
       </div>
     </div>
   `,
@@ -54,7 +56,9 @@ export class TalkMapComponent {
   readonly messages = input<TranscriptMessage[]>([]);
   readonly pathIds = input<string[]>([]);
   readonly cards = input<IdeaObject[]>([]);
+  readonly camera = input<{ x: number; y: number; scale: number } | null>(null);
   readonly select = output<TranscriptMessage>();
+  readonly cameraChange = output<{ x: number; y: number; scale: number }>();
   readonly model = initializeModel({ nodes: [], edges: [], metadata: { viewport: { x: 0, y: 0, scale: 1 } } });
   readonly nodeTemplates = (() => {
     const map = new NgDiagramNodeTemplateMap();
@@ -64,6 +68,7 @@ export class TalkMapComponent {
   })();
   readonly edgeTemplates = new NgDiagramEdgeTemplateMap();
   private ready = false;
+  private restoring = false;
 
   constructor() {
     effect(() => {
@@ -88,7 +93,47 @@ export class TalkMapComponent {
   fit() {
     this.ready = true;
     this.sync(this.messages(), new Set(this.pathIds()), this.cards());
-    queueMicrotask(() => void this.viewport.zoomToFit({ padding: 48 }));
+    queueMicrotask(() => void this.applyCamera());
+  }
+
+  fitToContent() {
+    this.ready = true;
+    this.sync(this.messages(), new Set(this.pathIds()), this.cards());
+    queueMicrotask(() => void this.zoomFit());
+  }
+
+  onViewport(ev: ViewportChangedEvent) {
+    if (!this.ready || this.restoring) {
+      return;
+    }
+    const v = ev.viewport ?? this.viewport.viewport();
+    if (!v || typeof v.x !== 'number' || typeof v.y !== 'number' || typeof v.scale !== 'number') {
+      return;
+    }
+    this.cameraChange.emit({ x: v.x, y: v.y, scale: v.scale });
+  }
+
+  private async applyCamera() {
+    const saved = this.camera();
+    this.restoring = true;
+    try {
+      if (saved) {
+        await this.viewport.setViewport(saved.x, saved.y, saved.scale);
+      } else {
+        await this.viewport.zoomToFit({ padding: 48 });
+      }
+    } finally {
+      this.restoring = false;
+    }
+  }
+
+  private async zoomFit() {
+    this.restoring = true;
+    try {
+      await this.viewport.zoomToFit({ padding: 48 });
+    } finally {
+      this.restoring = false;
+    }
   }
 
   private sync(msgs: TranscriptMessage[], path: Set<string>, cards: IdeaObject[]) {
