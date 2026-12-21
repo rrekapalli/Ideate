@@ -132,7 +132,7 @@ cat > "$START_TEMP" <<EOF
 #!/bin/bash
 set -euo pipefail
 cd ${APP_DIR}
-exec java -jar ${APP_DIR}/ideate-api.ja
+exec java -jar ${APP_DIR}/ideate-api.jar
 EOF
 ideate_push_file "$VMID" "$START_TEMP" "${APP_DIR}/start.sh"
 rm -f "$START_TEMP"
