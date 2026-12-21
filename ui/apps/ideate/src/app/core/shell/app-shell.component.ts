@@ -47,7 +47,7 @@ import { ShellContextService } from './shell-context.service';
       position: relative;
       display: flex; flex-direction: column; flex: 1 1 0;
       min-height: 0; height: 0; overflow: hidden;
-      background-color: var(--surface-ground);
+      background-color: var(--surface-ground, var(--mt-surface-ground));
     }
     .main-content {
       flex: 1 1 0; min-height: 0; height: 0; overflow: hidden;
@@ -57,7 +57,7 @@ import { ShellContextService } from './shell-context.service';
     }
     .main-content.home-full {
       margin-left: 0;
-      background: var(--mt-surface-card, var(--surface-card, #fff));
+      background: var(--mt-surface-ground, var(--surface-ground, #f3f5f8));
     }
     .main-content.workspaces-drawer-open {
       margin-left: calc(48px + var(--ideate-left-drawer, 280px));

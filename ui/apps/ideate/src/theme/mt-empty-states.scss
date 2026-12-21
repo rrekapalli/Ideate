@@ -1,0 +1,44 @@
+/**
+ * Shared empty / loading / error / no-selection placeholders.
+ * Copied from MoneyTree.
+ */
+
+.empty-state,
+.loading-state,
+.error-state,
+.no-selection-state,
+.mt-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 1.5rem;
+  text-align: center;
+  color: var(--text-color-secondary, var(--mt-text-muted));
+
+  h3 {
+    margin: 0 0 0.5rem 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--text-color, var(--mt-text));
+  }
+
+  p {
+    margin: 0.5rem 0;
+    font-size: 0.95rem;
+  }
+
+  .hint {
+    font-size: 0.875rem;
+    opacity: 0.8;
+    margin-top: 0.5rem;
+  }
+}
+
+.loading-state {
+  color: var(--primary-color, var(--mt-primary));
+}
+
+.error-state {
+  color: var(--mt-severity-danger, #ef4444);
+}

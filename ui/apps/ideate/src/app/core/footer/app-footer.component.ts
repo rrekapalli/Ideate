@@ -11,6 +11,13 @@ import { ShellContextService } from '../shell/shell-context.service';
             <span class="strip-label">Workspace:</span>
             <span class="strip-value">{{ shell.workspaceName() || 'Home' }}</span>
           </div>
+          @if (shell.workspacePersona(); as persona) {
+            <div class="footer-separator"></div>
+            <div class="footer-strip-item">
+              <span class="strip-label">Lens:</span>
+              <span class="strip-value persona">{{ persona }}</span>
+            </div>
+          }
           @if (shell.credits() !== null) {
             <div class="footer-separator"></div>
             <div class="footer-strip-item">
@@ -20,7 +27,7 @@ import { ShellContextService } from '../shell/shell-context.service';
             <div class="footer-separator"></div>
             <div class="footer-strip-item">
               <span class="strip-label">Usage:</span>
-              <span class="strip-value">{{ shell.usageMinor() }} minor INR</span>
+              <span class="strip-value">{{ rupees(shell.usageMinor()) }} INR</span>
             </div>
           }
         </div>
@@ -34,7 +41,7 @@ import { ShellContextService } from '../shell/shell-context.service';
     :host { display: block; flex-shrink: 0; z-index: 1000; }
     .app-footer {
       height: var(--mt-shell-footer-height, 3rem);
-      padding: 0 0.65rem;
+      padding: 0 1rem;
       border-top: 1px solid var(--surface-border);
       background-color: var(--mt-surface-card, var(--surface-card));
       display: flex; align-items: center; box-sizing: border-box;
@@ -45,17 +52,25 @@ import { ShellContextService } from '../shell/shell-context.service';
     }
     .footer-content {
       display: flex; justify-content: space-between; align-items: center;
-      width: 100%; font-size: var(--mt-fs-sm); gap: 0.5rem;
+      width: 100%; font-size: 0.75rem; gap: 0.75rem;
     }
-    .footer-left, .footer-right { display: flex; align-items: center; gap: 0.5rem; }
-    .footer-separator { width: 1px; height: 0.85rem; background: var(--text-color-secondary); opacity: 0.3; }
-    .footer-strip-item { display: flex; align-items: baseline; gap: 0.35rem; white-space: nowrap; }
+    .footer-left, .footer-right { display: flex; align-items: center; gap: 0.75rem; }
+    .footer-separator {
+      width: 1px; height: 24px; background: var(--text-color-secondary);
+      opacity: 0.3; flex-shrink: 0;
+    }
+    .footer-strip-item { display: flex; align-items: baseline; gap: 0.3rem; white-space: nowrap; }
     .strip-label { font-weight: 500; color: var(--text-color-secondary); }
     .strip-value { font-weight: 600; }
+    .persona { text-transform: capitalize; }
     .copy { margin: 0; color: var(--text-color-secondary); }
   `,
 })
 export class AppFooterComponent {
   readonly shell = inject(ShellContextService);
   readonly year = new Date().getFullYear();
+
+  rupees(minor: number | null): string {
+    return ((minor ?? 0) / 100).toFixed(2);
+  }
 }

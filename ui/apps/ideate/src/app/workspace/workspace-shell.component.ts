@@ -3,7 +3,7 @@ import { DomSanitizer, SafeResourceUrl, SafeUrl } from '@angular/platform-browse
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Subscription, forkJoin, of } from 'rxjs';
-import { MtButtonComponent, MtCheckboxComponent, MtConfirm, MtDialogComponent, MtIconComponent } from '@ideate/ui';
+import { MtButtonComponent, MtCheckboxComponent, MtConfirm, MtDialogComponent, MtIconComponent, MtSelectComponent, type MtSelectOption } from '@ideate/ui';
 import {
   ATTACHMENT_ACCEPT,
   ATTACHMENT_MAX_BYTES,
@@ -83,12 +83,20 @@ type EditorTab =
   | { kind: 'settings' };
 
 type LeftTab = 'objects' | 'documents' | 'branches' | 'reports';
-type RightTab = 'chat' | 'inspector';
-type BottomTab = 'review' | 'jobs' | 'problems';
+type RightTab = 'chat' | 'inspector' | 'insights';
+type BottomTab = 'timeline' | 'review' | 'jobs' | 'problems';
+
+type InsightRow = {
+  id: string;
+  kind: string;
+  message: string;
+  objectId?: string;
+  relatedIds: string[];
+};
 
 @Component({
   selector: 'ideate-workspace-shell',
-  imports: [FormsModule, MtButtonComponent, MtCheckboxComponent, MtDialogComponent, MtIconComponent, GraphCanvasComponent, ObjectPageComponent, ObjectsTreeComponent, DocsTreeComponent, BranchesTreeComponent, ReportsTreeComponent, ReportPageComponent, DrawerResizeComponent, MdViewComponent, SettingsPageComponent, TypeGlyphComponent, AttachmentListComponent, StudentHomeComponent, InventorHomeComponent, ExplorerHomeComponent, ProductHomeComponent],
+  imports: [FormsModule, MtButtonComponent, MtCheckboxComponent, MtDialogComponent, MtIconComponent, MtSelectComponent, GraphCanvasComponent, ObjectPageComponent, ObjectsTreeComponent, DocsTreeComponent, BranchesTreeComponent, ReportsTreeComponent, ReportPageComponent, DrawerResizeComponent, MdViewComponent, SettingsPageComponent, TypeGlyphComponent, AttachmentListComponent, StudentHomeComponent, InventorHomeComponent, ExplorerHomeComponent, ProductHomeComponent],
   templateUrl: './workspace-shell.component.html',
   styleUrl: './workspace-shell.component.scss',
 })
@@ -166,7 +174,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   rightOpen = signal(true);
   rightTab = signal<RightTab>('chat');
   bottomOpen = signal(false);
-  bottomTab = signal<BottomTab>('review');
+  bottomTab = signal<BottomTab>('timeline');
   inspected = signal<IdeaObject | null>(null);
   chatFrom = signal<IdeaObject | null>(null);
   chatPath = signal<IdeaObject[]>([]);
@@ -181,11 +189,19 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   mode = 'explore';
   modes = MODES;
   readonly types = computed(() => orderedObjectTypes(this.workspace()?.persona));
+  readonly modeOptions = computed<MtSelectOption[]>(() =>
+    this.modes.map((m) => ({ value: m, label: lookupLabel(m) })),
+  );
+  readonly typeOptions = computed<MtSelectOption[]>(() =>
+    this.types().map((t) => ({ value: t, label: typeDisplayLabel(this.workspace()?.persona, t) })),
+  );
   readonly lookupLabel = lookupLabel;
   readonly typeDisplayLabel = typeDisplayLabel;
   readonly composerPlaceholder = composerPlaceholder;
   readonly lastFocusedConceptId = signal<string | null>(null);
   readonly lastFocusedThoughtId = signal<string | null>(null);
+  readonly insightRows = computed(() => this.buildInsightRows());
+  readonly reviewRows = computed(() => this.buildReviewRows());
   readonly studentHome = computed(() => deriveStudentHome(this.graph(), this.lastFocusedConceptId()));
   readonly inventorHome = computed(() => deriveInventorHome(this.graph()));
   readonly explorerHome = computed(() => deriveExplorerHome(this.graph(), this.lastFocusedThoughtId()));
@@ -260,6 +276,12 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'p') {
       ev.preventDefault();
       this.searchOpen.set(true);
+      this.runSearch();
+      return;
+    }
+    if (ev.key === 'Escape' && this.searchOpen()) {
+      ev.preventDefault();
+      this.searchOpen.set(false);
     }
   }
 
@@ -807,6 +829,90 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     return this.graph().nodes.find((n) => n.id === objectId)?.displayId ?? objectId;
   }
 
+  timelineLabel(ev: TimelineEvent): string {
+    const payload = this.parsePayload(ev.payload);
+    if (ev.eventType === 'object.created') {
+      return 'Created';
+    }
+    if (ev.eventType === 'object.updated' || ev.eventType === 'object.revised') {
+      return 'Revised';
+    }
+    if (ev.eventType === 'edge.created') {
+      const rel = typeof payload['type'] === 'string' ? payload['type'] : 'link';
+      const to = typeof payload['to'] === 'string' ? this.displayOf(payload['to']) : '';
+      return to ? `Linked ${rel} ${to}` : `Linked ${rel}`;
+    }
+    return ev.eventType.replaceAll('.', ' ');
+  }
+
+  private parsePayload(raw: string | undefined): Record<string, unknown> {
+    if (!raw) {
+      return {};
+    }
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  private buildInsightRows(): InsightRow[] {
+    const rows = this.buildReviewRows();
+    if (rows.length) {
+      return rows;
+    }
+    for (const ev of this.timeline()) {
+      if (ev.eventType !== 'edge.created') {
+        continue;
+      }
+      const payload = this.parsePayload(ev.payload);
+      const to = typeof payload['to'] === 'string' ? payload['to'] : undefined;
+      rows.push({
+        id: ev.id,
+        kind: 'New link',
+        message: this.timelineLabel(ev),
+        objectId: ev.objectId,
+        relatedIds: [ev.objectId, to].filter((id): id is string => !!id),
+      });
+      if (rows.length >= 8) {
+        break;
+      }
+    }
+    return rows;
+  }
+
+  private buildReviewRows(): InsightRow[] {
+    const rows: InsightRow[] = [];
+    for (const p of this.problems()) {
+      rows.push({
+        id: 'problem-' + p.id,
+        kind: p.kind,
+        message: p.message,
+        objectId: p.objectIds[0],
+        relatedIds: p.objectIds,
+      });
+    }
+    const nodes = new Map(this.graph().nodes.map((n) => [n.id, n]));
+    for (const edge of this.graph().edges) {
+      if (edge.type !== 'contradicts') {
+        continue;
+      }
+      const from = nodes.get(edge.fromObjectId);
+      const to = nodes.get(edge.toObjectId);
+      const left = from ? `${from.displayId} ${from.title}` : edge.fromObjectId;
+      const right = to ? `${to.displayId} ${to.title}` : edge.toObjectId;
+      rows.push({
+        id: edge.id,
+        kind: 'Contradiction',
+        message: edge.why ? `${left} vs ${right} — ${edge.why}` : `${left} vs ${right}`,
+        objectId: edge.fromObjectId,
+        relatedIds: [edge.fromObjectId, edge.toObjectId],
+      });
+    }
+    return rows;
+  }
+
   message(id?: string): TranscriptMessage | null {
     if (!id) return null;
     return this.transcript().find((m) => m.id === id) ?? null;
@@ -1154,7 +1260,9 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   }
 
   rightTitle(): string {
-    return this.rightTab() === 'inspector' ? 'Inspector' : 'Chat';
+    if (this.rightTab() === 'inspector') return 'Inspector';
+    if (this.rightTab() === 'insights') return 'Insights';
+    return 'Chat';
   }
 
   private pushShell() {
@@ -1819,7 +1927,12 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   private restoreChrome() {
     try {
       const raw = localStorage.getItem('ideate.chrome');
-      if (!raw) return;
+      if (!raw) {
+        this.shell.leftDrawer.set('objects');
+        this.rightOpen.set(true);
+        this.rightTab.set('chat');
+        return;
+      }
       const v = JSON.parse(raw);
       if (typeof v.rightOpen === 'boolean') this.rightOpen.set(v.rightOpen);
       if (v.leftDrawer === 'objects' || v.leftDrawer === 'documents' || v.leftDrawer === 'branches' || v.leftDrawer === 'reports' || v.leftDrawer === null) {
@@ -1827,8 +1940,8 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
       } else if (v.leftOpen === true && (v.leftTab === 'objects' || v.leftTab === 'documents' || v.leftTab === 'branches' || v.leftTab === 'reports')) {
         this.shell.leftDrawer.set(v.leftTab);
       }
-      const rightTab = v.rightTab === 'insights' || v.rightTab === 'timeline' || v.rightTab === 'outline' ? 'chat' : v.rightTab;
-      if (rightTab === 'chat' || rightTab === 'inspector') {
+      const rightTab = v.rightTab === 'timeline' || v.rightTab === 'outline' ? 'chat' : v.rightTab;
+      if (rightTab === 'chat' || rightTab === 'inspector' || rightTab === 'insights') {
         this.rightTab.set(rightTab);
       }
     } catch {

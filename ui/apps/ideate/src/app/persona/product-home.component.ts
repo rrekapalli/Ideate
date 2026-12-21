@@ -121,7 +121,7 @@ export class ProductHomeComponent {
   readonly home = input.required<ProductHomeModel>();
   readonly question = input('Why this decision, and what would change our mind?');
   readonly focus = output<IdeaObject>();
-  readonly open = signal(true);
+  readonly open = signal(false);
 
   disposition(object: IdeaObject): string | null {
     const value = object.details?.['disposition'];

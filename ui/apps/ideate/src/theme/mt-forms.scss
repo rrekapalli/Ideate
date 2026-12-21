@@ -1,0 +1,36 @@
+/**
+ * Native form controls + selected-nav chrome (theme-aware for light/dark).
+ * Copied from MoneyTree.
+ */
+
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='hidden']):not([type='button']):not([type='submit']):not([type='reset']),
+textarea,
+select {
+  background-color: var(--mt-input-bg, var(--surface-card));
+  color: var(--mt-text, var(--text-color));
+  border-color: var(--mt-control-border, var(--surface-border));
+  border-radius: var(--mt-panel-border-radius, 1px);
+  caret-color: var(--mt-text, var(--text-color));
+
+  &::placeholder {
+    color: var(--mt-text-muted, var(--text-color-secondary));
+    opacity: 0.85;
+  }
+
+  &:disabled {
+    background-color: var(--surface-100, var(--mt-surface-hover));
+    color: var(--mt-text-muted, var(--text-color-secondary));
+  }
+}
+
+option {
+  background-color: var(--mt-surface-card, var(--surface-card));
+  color: var(--mt-text, var(--text-color));
+}
+
+.mt-nav-item--active,
+.mt-list-item--active {
+  background: var(--mt-nav-active-bg, var(--mt-selection-bg)) !important;
+  color: var(--mt-text, var(--text-color)) !important;
+  box-shadow: inset 0 0 0 1px var(--mt-selection-border, var(--primary-color));
+}

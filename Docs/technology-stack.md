@@ -58,6 +58,7 @@ Do not treat the canvas as a drawing toy. Layout is a view over the graph engine
 ## Other client notes
 
 - App shell and Explore Mode stay Angular PWA components around the canvas, not inside it.
+- Visual system is the MoneyTree workstation chrome (`@ideate/ui`, copied from `@moneytree/ui`): appearance tokens, header/footer, icon rails, drawers. Ideate does not ship MoneyTree trading screens.
 - Cards have a compact graph face (header / few sentences / footer tags) and a **full page** (complete AI body). Same id, same version. Shell is VS Code–like: [workspace-ui.md](./workspace-ui.md).
 - Dark theme in the first UI concept should map to CSS variables / ngDiagram themes.
 

@@ -65,6 +65,9 @@
           }
         }
       </div>
+      <div class="filter-drawer-footer explorer-footer">
+        <mt-button size="sm" icon="add" [label]="'New thought'" (clicked)="newThought()" />
+      </div>
       <ideate-drawer-resize
         edge="left"
         [width]="shell.leftDrawerWidth()"
@@ -209,6 +212,7 @@
     </div>
     <div class="bottom-panel">
       <div class="btabs">
+        <button type="button" [class.active]="bottomTab() === 'timeline'" (click)="selectBottom('timeline')">Timeline</button>
         <button type="button" [class.active]="bottomTab() === 'review'" (click)="selectBottom('review')">Review</button>
         <button type="button" [class.active]="bottomTab() === 'jobs'" (click)="selectBottom('jobs')">Jobs</button>
         <button type="button" [class.active]="bottomTab() === 'problems'" (click)="selectBottom('problems')">Problems</button>
@@ -217,6 +221,19 @@
       @if (bottomOpen()) {
         <div class="bbody">
           @switch (bottomTab()) {
+            @case ('timeline') {
+              @for (ev of timeline(); track ev.id) {
+                <div class="row">
+                  <span class="muted">{{ chatWhen(ev.createdAt) }}</span>
+                  {{ timelineLabel(ev) }}
+                  @if (ev.objectId) {
+                    <button type="button" class="linkish" (click)="openById(ev.objectId)">{{ displayOf(ev.objectId) }}</button>
+                  }
+                </div>
+              } @empty {
+                <div class="row muted">Object events appear here as the graph changes.</div>
+              }
+            }
             @case ('jobs') {
               <mt-button size="sm" [label]="'Run graph review (BATCH)'" (clicked)="runReview()" />
               @for (j of jobs(); track j.id) {
@@ -234,7 +251,16 @@
               }
             }
             @default {
-              <div class="row">Review lists object ids after a BATCH job. Run graph review from Jobs.</div>
+              @for (row of reviewRows(); track row.id) {
+                <div class="row">
+                  {{ row.kind }} — {{ row.message }}
+                  @for (oid of row.relatedIds; track oid) {
+                    <button type="button" class="linkish" (click)="openById(oid)">{{ displayOf(oid) }}</button>
+                  }
+                </div>
+              } @empty {
+                <div class="row muted">No review items yet. Contradictions and graph problems land here.</div>
+              }
             }
           }
         </div>
@@ -293,6 +319,16 @@
               }
             </div>
           }
+          @case ('insights') {
+            @for (row of insightRows(); track row.id) {
+              <button type="button" class="insight-row" (click)="row.objectId && openById(row.objectId)">
+                <strong>{{ row.kind }}</strong>
+                <span>{{ row.message }}</span>
+              </button>
+            } @empty {
+              <p class="muted">No graph events yet. Contradictions, new links, and failed writes land here.</p>
+            }
+          }
           @case ('inspector') {
             @if (inspected(); as obj) {
               <p class="inspect-title">
@@ -324,11 +360,12 @@
               <button type="button" (click)="clearChatFocus()" aria-label="Clear chat focus">×</button>
             </div>
           }
-          <select [(ngModel)]="mode">
-            @for (m of modes; track m) {
-              <option [value]="m">{{ lookupLabel(m) }}</option>
-            }
-          </select>
+          <mt-select
+            ariaLabel="Chat mode"
+            [options]="modeOptions()"
+            [value]="mode"
+            (valueChange)="mode = $event + ''"
+          />
           @if (pendingFiles().length) {
             <ul class="pending-files">
               @for (file of pendingFiles(); track file.name + $index; let i = $index) {
@@ -365,9 +402,15 @@
         </button>
       </li>
       <li>
+        <button type="button" class="nav-icon-btn" [class.active]="rightOpen() && rightTab() === 'insights'" title="Insights" (click)="selectRight('insights')">
+          <mt-icon name="bolt" [size]="14" />
+          <span class="btn-label">Insights</span>
+        </button>
+      </li>
+      <li>
         <button type="button" class="nav-icon-btn" [class.active]="rightOpen() && rightTab() === 'inspector'" title="Inspector" (click)="selectRight('inspector')">
           <mt-icon name="visibility" [size]="14" />
-          <span class="btn-label">Look</span>
+          <span class="btn-label">Inspect</span>
         </button>
       </li>
     </ul>
@@ -387,11 +430,12 @@
     <form class="new-node-form" (ngSubmit)="submitNewNode()">
       <label>
         Type
-        <select [ngModel]="newNodeType()" (ngModelChange)="newNodeType.set($event)" name="newNodeType">
-          @for (t of types(); track t) {
-            <option [value]="t">{{ typeDisplayLabel(workspace()?.persona, t) }}</option>
-          }
-        </select>
+        <mt-select
+          ariaLabel="Type"
+          [options]="typeOptions()"
+          [value]="newNodeType()"
+          (valueChange)="newNodeType.set($event + '')"
+        />
       </label>
       <label>
         Title
@@ -608,7 +652,7 @@
   @if (searchOpen()) {
     <div class="overlay" (click)="searchOpen.set(false)">
       <div class="palette" (click)="$event.stopPropagation()">
-        <input [(ngModel)]="searchQuery" (keydown.enter)="runSearch()" autofocus />
+        <input [(ngModel)]="searchQuery" (ngModelChange)="runSearch()" (keydown.enter)="runSearch()" placeholder="Jump to a card or document" autofocus />
         @if (isStudent()) {
           <div class="search-chips">
             <button type="button" [class.active]="searchType === ''" (click)="setSearchType('')">All</button>

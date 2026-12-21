@@ -137,7 +137,7 @@ That is epistemic literacy.
 
 ## Workspace home
 
-The opening screen should not look like a project-management dashboard. It should look like a **VS Code–style thinking IDE**: graph in the center, Chat on the right, tools below. See [workspace-ui.md](./workspace-ui.md).
+The opening screen should not look like a project-management dashboard. Account home is **continue or start**: recent workspaces, then a question with a required persona. Inside a workspace it should look like a **VS Code–style thinking IDE**: graph in the center, Chat on the right, tools below. Visual chrome follows MoneyTree (tokens, appearance, header/footer, icon rails). See [workspace-ui.md](./workspace-ui.md).
 
 A workspace remembers:
 

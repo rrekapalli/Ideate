@@ -102,5 +102,5 @@ export class StudentHomeComponent {
   readonly home = input.required<StudentHomeModel>();
   readonly focus = output<IdeaObject>();
   readonly practice = output<PracticeGap>();
-  readonly open = signal(true);
+  readonly open = signal(false);
 }

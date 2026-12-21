@@ -16,8 +16,8 @@ import { ShellContextService } from '../core/shell/shell-context.service';
           <header class="hero">
             <div>
               <p class="kicker">Home</p>
-              <h1>Workspace dashboard</h1>
-              <p class="lead">Open an existing workspace, or ask a question below to start a new one.</p>
+              <h1>Continue a thought</h1>
+              <p class="lead">Open a workspace and keep growing the graph, or start a new one from a question. Pick a lens before you send.</p>
             </div>
             <div class="hero-actions">
               <mt-button size="sm" variant="text" icon="refresh" [label]="'Refresh'" (clicked)="reload()" />
@@ -29,77 +29,39 @@ import { ShellContextService } from '../core/shell/shell-context.service';
             <p class="err">{{ error() }}</p>
           }
 
-          <section class="metrics" aria-label="Usage metrics">
-            <article class="metric">
-              <div class="metric-head">
-                <span class="l">Credits</span>
-                <mt-icon name="wallet" [size]="13" />
-              </div>
-              <span class="n">{{ credits() ?? '—' }}</span>
-            </article>
-            <article class="metric">
-              <div class="metric-head">
-                <span class="l">Est. INR</span>
-                <mt-icon name="percent" [size]="13" />
-              </div>
-              <span class="n">{{ rupees(totalUsage()) }}</span>
-            </article>
-            <article class="metric clickable" [class.active]="filter() === 'all'" (click)="filter.set('all')">
-              <div class="metric-head">
-                <span class="l">Workspaces</span>
-                <mt-icon name="briefcase" [size]="13" />
-              </div>
-              <span class="n">{{ rows().length }}</span>
-            </article>
-            <article class="metric">
-              <div class="metric-head">
-                <span class="l">Objects</span>
-                <mt-icon name="sitemap" [size]="13" />
-              </div>
-              <span class="n">{{ totalObjects() }}</span>
-            </article>
-            <article class="metric">
-              <div class="metric-head">
-                <span class="l">Input tokens</span>
-                <mt-icon name="arrow_downward" [size]="13" />
-              </div>
-              <span class="n">{{ formatCount(totalInputTokens()) }}</span>
-            </article>
-            <article class="metric">
-              <div class="metric-head">
-                <span class="l">Output tokens</span>
-                <mt-icon name="arrow_upward" [size]="13" />
-              </div>
-              <span class="n">{{ formatCount(totalOutputTokens()) }}</span>
-            </article>
-          </section>
-
           <div class="lists">
-            <section class="panel">
-              <h2>Recent</h2>
+            <section class="home-panel panel">
+              <h2>Continue</h2>
               @if (recent().length === 0) {
-                <p class="muted">Nothing recent yet.</p>
+                <p class="muted">No workspace yet. Ask a question below to start one.</p>
               } @else {
-                <ul class="list">
+                <ul class="cards">
                   @for (ws of recent(); track ws.id) {
                     <li>
-                      <button type="button" class="link" (click)="open(ws)">{{ ws.name }}</button>
-                      <span class="meta">{{ lookupLabel(ws.persona) }} · {{ statusOf(ws) }}</span>
+                      <button type="button" class="ws-card" (click)="open(ws)">
+                        <span class="ws-card-top">
+                          <mt-icon [name]="personaIcon(ws.persona)" [size]="14" [style.color]="'var(--ideate-persona-' + ws.persona + ')'" />
+                          <span class="ws-name">{{ ws.name }}</span>
+                        </span>
+                        <span class="meta">{{ lookupLabel(ws.persona) }} · {{ ws.objectCount }} cards · {{ statusOf(ws) }}</span>
+                      </button>
                     </li>
                   }
                 </ul>
               }
             </section>
-            <section class="panel">
+            <section class="home-panel panel">
               <h2>Needs attention</h2>
               @if (attention().length === 0) {
                 <p class="muted">No open problems.</p>
               } @else {
-                <ul class="list">
+                <ul class="cards">
                   @for (ws of attention(); track ws.id) {
                     <li>
-                      <button type="button" class="link" (click)="open(ws)">{{ ws.name }}</button>
-                      <span class="meta">{{ ws.problemCount }} problems</span>
+                      <button type="button" class="ws-card" (click)="open(ws)">
+                        <span class="ws-name">{{ ws.name }}</span>
+                        <span class="meta">{{ ws.problemCount }} problems · {{ lookupLabel(ws.persona) }}</span>
+                      </button>
                     </li>
                   }
                 </ul>
@@ -107,7 +69,7 @@ import { ShellContextService } from '../core/shell/shell-context.service';
             </section>
           </div>
 
-          <section class="panel table-panel">
+          <section class="home-panel panel table-panel">
             <div class="section-head">
               <h2>{{ filter() === 'all' ? 'All workspaces' : lookupLabel(filter()) + ' workspaces' }}</h2>
               <div class="persona-filters">
@@ -140,25 +102,29 @@ import { ShellContextService } from '../core/shell/shell-context.service';
       </div>
 
       <div class="dock">
-        <div class="composer">
+        <div class="composer home-panel">
           <div class="composer-meta">
-            <div class="persona-pick" role="radiogroup" aria-label="Persona">
-              @for (p of personas; track p) {
-                <button
-                  type="button"
-                  class="chip"
-                  role="radio"
-                  [attr.aria-checked]="persona === p"
-                  [class.on]="persona === p"
-                  (click)="persona = p"
-                >
-                  <mt-icon [name]="personaIcon(p)" [size]="12" [style.color]="'var(--ideate-persona-' + p + ')'" />
-                  {{ lookupLabel(p) }}
-                </button>
-              }
+            <div>
+              <p class="composer-kicker">Start a workspace</p>
+              <p class="composer-lead">Which lens is this project? You must choose one.</p>
             </div>
             @if (busy()) {
               <span class="status">Creating workspace…</span>
+            }
+          </div>
+          <div class="persona-pick" role="radiogroup" aria-label="Persona">
+            @for (p of personas; track p) {
+              <button
+                type="button"
+                class="chip"
+                role="radio"
+                [attr.aria-checked]="persona === p"
+                [class.on]="persona === p"
+                (click)="persona = p"
+              >
+                <mt-icon [name]="personaIcon(p)" [size]="12" [style.color]="'var(--ideate-persona-' + p + ')'" />
+                {{ lookupLabel(p) }}
+              </button>
             }
           </div>
           @if (rows().length === 0) {
@@ -182,11 +148,18 @@ import { ShellContextService } from '../core/shell/shell-context.service';
               size="sm"
               icon="send"
               [label]="'Send'"
-              [disabled]="busy() || !draft.trim()"
+              [disabled]="busy() || !canStart()"
               (clicked)="startFromPrompt()"
             />
           </div>
-          <p class="composer-hint">Enter to create · Shift+Enter for a new line. A new {{ lookupLabel(persona) }} workspace is named from your question.</p>
+          <p class="composer-hint">
+            Enter to create · Shift+Enter for a new line.
+            @if (persona) {
+              A new {{ lookupLabel(persona) }} workspace is named from your question.
+            } @else {
+              Choose a lens first. Nothing is pre-selected.
+            }
+          </p>
         </div>
       </div>
     </div>
@@ -194,12 +167,12 @@ import { ShellContextService } from '../core/shell/shell-context.service';
   styles: `
     :host {
       display: flex; flex-direction: column; flex: 1; min-height: 0; height: 100%; overflow: hidden;
-      background: var(--mt-surface-card, var(--surface-card, #fff));
+      background: var(--mt-surface-ground, var(--surface-ground, #f3f5f8));
       color: var(--mt-text, var(--text-color));
     }
     .page {
       display: flex; flex-direction: column; flex: 1; min-height: 0; height: 100%;
-      background: var(--mt-surface-card, var(--surface-card, #fff));
+      background: var(--mt-surface-ground, var(--surface-ground, #f3f5f8));
     }
     .scroll { flex: 1; min-height: 0; overflow: auto; }
     .inner { max-width: 76rem; margin: 0 auto; padding: 0.75rem 1rem 1rem; }
@@ -215,41 +188,16 @@ import { ShellContextService } from '../core/shell/shell-context.service';
       font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
       color: var(--mt-text-muted);
     }
-    .lead { margin: 0.2rem 0 0; color: var(--mt-text-muted); font-size: var(--mt-fs-sm); max-width: 36rem; }
+    .lead { margin: 0.2rem 0 0; color: var(--mt-text-muted); font-size: var(--mt-fs-sm); max-width: 40rem; }
     .err { color: var(--mt-severity-danger); margin: 0 0 0.5rem; font-size: var(--mt-fs-sm); }
     .muted { margin: 0.25rem 0 0; font-size: var(--mt-fs-sm); color: var(--mt-text-muted); }
 
-    .metrics {
-      display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.4rem; margin-bottom: 0.7rem;
-    }
-    @media (max-width: 60rem) { .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    @media (max-width: 32rem) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    .metric {
-      border: 1px solid var(--mt-surface-border, var(--surface-border));
-      background: var(--mt-subtle-surface, color-mix(in srgb, var(--mt-text) 4%, var(--mt-surface-card, #fff)));
-      border-radius: var(--mt-panel-border-radius, 2px);
-      padding: 0.5rem 0.6rem 0.45rem;
-      min-width: 0;
-    }
-    .metric.clickable { cursor: pointer; }
-    .metric.clickable:hover, .metric.active {
-      border-color: color-mix(in srgb, var(--mt-primary, #10b981) 45%, var(--surface-border));
-    }
-    .metric-head {
-      display: flex; justify-content: space-between; align-items: center; gap: 0.35rem;
-      color: var(--mt-text-muted);
-    }
-    .metric .l { font-size: 0.68rem; letter-spacing: 0.04em; text-transform: uppercase; font-weight: 650; }
-    .metric .n {
-      display: block; margin-top: 0.2rem; font-size: 1.2rem; font-weight: 700;
-      font-variant-numeric: tabular-nums; letter-spacing: -0.03em; line-height: 1.15;
-    }
     .lists { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; margin-bottom: 0.55rem; }
     @media (max-width: 40rem) { .lists { grid-template-columns: 1fr; } }
     .panel {
       border: 1px solid var(--mt-surface-border, var(--surface-border));
-      background: var(--mt-subtle-surface, color-mix(in srgb, var(--mt-text) 4%, var(--mt-surface-card, #fff)));
-      border-radius: var(--mt-panel-border-radius, 2px);
+      background: var(--mt-surface-card, var(--surface-card, #fff));
+      border-radius: var(--mt-panel-border-radius, 1px);
       padding: 0.5rem 0.55rem 0.55rem;
       min-width: 0;
     }
@@ -260,7 +208,7 @@ import { ShellContextService } from '../core/shell/shell-context.service';
       display: inline-flex; align-items: center; gap: 0.28rem;
       border: 1px solid var(--surface-border); background: transparent; color: inherit;
       font: inherit; font-size: var(--mt-fs-sm); cursor: pointer;
-      padding: 0.12rem 0.45rem; border-radius: 999px;
+      padding: 0.12rem 0.45rem; border-radius: var(--mt-panel-border-radius, 1px);
     }
     .chip:hover, .spark:hover { border-color: var(--mt-primary, #10b981); color: var(--mt-primary, #10b981); }
     .chip.on {
@@ -269,44 +217,54 @@ import { ShellContextService } from '../core/shell/shell-context.service';
       font-weight: 650;
     }
     .chip .count { color: var(--mt-text-muted); font-variant-numeric: tabular-nums; }
-    .list { list-style: none; margin: 0.25rem 0 0; padding: 0; }
-    .list li { display: flex; flex-direction: column; padding: 0.28rem 0; border-bottom: 1px solid var(--surface-border); }
-    .list li:last-child { border-bottom: 0; }
-    .link {
-      width: 100%; text-align: left; background: none; border: 0; color: inherit; cursor: pointer;
-      padding: 0; font: inherit; font-weight: 650;
+    .cards { list-style: none; margin: 0.35rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+    .ws-card {
+      width: 100%; text-align: left; cursor: pointer; color: inherit; font: inherit;
+      border: 1px solid transparent; border-radius: var(--mt-panel-border-radius, 1px);
+      background: var(--surface-ground, var(--mt-surface-ground));
+      padding: 0.45rem 0.55rem;
     }
-    .link:hover { color: var(--mt-primary); }
-    .meta { font-size: var(--mt-fs-sm); color: var(--mt-text-muted); text-transform: capitalize; }
+    .ws-card:hover {
+      background: var(--surface-hover, var(--mt-surface-hover));
+      border-color: var(--surface-border, var(--mt-surface-border));
+    }
+    .ws-card-top { display: flex; align-items: center; gap: 0.35rem; }
+    .ws-name { font-weight: 650; }
+    .meta { display: block; margin-top: 0.12rem; font-size: var(--mt-fs-sm); color: var(--mt-text-muted); text-transform: capitalize; }
     .row-actions { display: flex; gap: 0.3rem; }
 
     .dock {
       flex-shrink: 0;
       background: var(--mt-surface-card, var(--surface-card, #fff));
-      padding: 0.8rem 1rem 0.95rem;
+      border-top: 1px solid var(--mt-surface-border, var(--surface-border));
+      padding: 0.7rem 1rem 0.8rem;
       display: flex;
       justify-content: center;
     }
     .composer {
-      width: min(42rem, 56%);
+      width: min(46rem, 92%);
       margin: 0 auto;
-      padding: 0.85rem 1.1rem 0.75rem;
+      padding: 0.7rem 0.85rem 0.65rem;
       border: 1px solid var(--mt-surface-border, var(--surface-border));
-      border-radius: 1.4rem;
+      border-radius: var(--mt-panel-border-radius, 1px);
       background: var(--mt-subtle-surface, color-mix(in srgb, var(--mt-text) 4%, var(--mt-surface-card, #fff)));
-      box-shadow: 0 8px 24px color-mix(in srgb, var(--mt-text, #111) 6%, transparent);
     }
-    .composer-meta { display: flex; justify-content: space-between; align-items: center; gap: 0.65rem; margin-bottom: 0.5rem; }
-    .composer .chip { padding: 0.22rem 0.7rem; gap: 0.35rem; }
-    .persona-pick { gap: 0.4rem; }
+    .composer-meta { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.65rem; margin-bottom: 0.45rem; }
+    .composer-kicker {
+      margin: 0; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em;
+      text-transform: uppercase; color: var(--mt-primary, #10b981);
+    }
+    .composer-lead { margin: 0.15rem 0 0; font-size: var(--mt-fs-sm); color: var(--mt-text-muted); }
+    .composer .chip { padding: 0.18rem 0.55rem; gap: 0.35rem; }
+    .persona-pick { gap: 0.3rem; margin-bottom: 0.45rem; }
     .status { font-size: var(--mt-fs-sm); color: var(--mt-primary, #10b981); font-weight: 650; }
-    .sparks { margin-bottom: 0.5rem; gap: 0.4rem; }
-    .spark { max-width: 100%; padding: 0.22rem 0.7rem; }
+    .sparks { margin-bottom: 0.45rem; gap: 0.3rem; }
+    .spark { max-width: 100%; padding: 0.18rem 0.55rem; }
     .box {
-      display: flex; align-items: flex-end; gap: 0.55rem;
+      display: flex; align-items: flex-end; gap: 0.45rem;
       border: 1px solid var(--mt-surface-border, var(--surface-border));
-      border-radius: 1.25rem;
-      padding: 0.55rem 0.55rem 0.55rem 0.95rem;
+      border-radius: var(--mt-panel-border-radius, 1px);
+      padding: 0.4rem 0.4rem 0.4rem 0.65rem;
       background: var(--mt-surface-card, var(--surface-card, #fff));
     }
     .box.busy { opacity: 0.72; }
@@ -315,7 +273,7 @@ import { ShellContextService } from '../core/shell/shell-context.service';
       background: transparent; color: inherit; font: inherit;
       min-height: 2.5rem; max-height: 9rem; line-height: 1.45; padding: 0.3rem 0;
     }
-    .composer-hint { margin: 0.5rem 0 0; text-align: center; font-size: 0.7rem; color: var(--mt-text-muted); }
+    .composer-hint { margin: 0.4rem 0 0; text-align: center; font-size: 0.7rem; color: var(--mt-text-muted); }
   `,
 })
 export class HomeComponent {
@@ -338,7 +296,7 @@ export class HomeComponent {
   readonly filter = signal<'all' | Persona>('all');
   readonly busy = signal(false);
   draft = '';
-  persona: Persona = 'student';
+  persona: Persona | '' = '';
   readonly columns = [
     { field: 'name', header: 'Name' },
     { field: 'persona', header: 'Persona', width: '6.5rem' },
@@ -346,7 +304,6 @@ export class HomeComponent {
     { field: 'objects', header: 'Objects', width: '4.8rem' },
     { field: 'branches', header: 'Branches', width: '5rem' },
     { field: 'docs', header: 'Docs', width: '3.8rem' },
-    { field: 'usage', header: 'Usage', width: '4.5rem' },
     { field: 'updated', header: 'Updated', width: '9.5rem' },
   ];
 
@@ -370,14 +327,9 @@ export class HomeComponent {
       objects: ws.objectCount,
       branches: ws.branchCount,
       docs: ws.documentCount,
-      usage: ws.usageMinor,
       updated: this.activityLabel(ws),
     })),
   );
-  readonly totalObjects = computed(() => this.rows().reduce((n, w) => n + w.objectCount, 0));
-  readonly totalUsage = computed(() => this.rows().reduce((n, w) => n + w.usageMinor, 0));
-  readonly totalInputTokens = computed(() => this.rows().reduce((n, w) => n + (w.inputTokens || 0), 0));
-  readonly totalOutputTokens = computed(() => this.rows().reduce((n, w) => n + (w.outputTokens || 0), 0));
 
   constructor() {
     this.shell.showHomeDashboard();
@@ -386,12 +338,8 @@ export class HomeComponent {
     this.shell.workspacesChanged.subscribe(() => this.reload());
   }
 
-  rupees(minor: number): string {
-    return (minor / 100).toFixed(2);
-  }
-
-  formatCount(n: number): string {
-    return n.toLocaleString();
+  canStart(): boolean {
+    return !!this.draft.trim() && !!this.persona;
   }
 
   reload(): void {
@@ -408,7 +356,7 @@ export class HomeComponent {
         this.shell.usageMinor.set(rows.reduce((n, w) => n + w.usageMinor, 0));
         this.error.set('');
       },
-      error: (err) => this.error.set(err?.error?.error ?? 'Could not load workspace dashboard.'),
+      error: (err) => this.error.set(err?.error?.error ?? 'Could not load workspaces.'),
     });
   }
 
@@ -439,11 +387,16 @@ export class HomeComponent {
   startFromPrompt(): void {
     const question = this.draft.trim();
     if (!question || this.busy()) return;
+    if (!this.persona) {
+      this.error.set('Choose a lens before starting a workspace.');
+      return;
+    }
     this.busy.set(true);
     this.error.set('');
     const name = nameFromQuestion(question);
+    const persona = this.persona;
     this.api
-      .createWorkspace(name, this.persona)
+      .createWorkspace(name, persona)
       .pipe(
         switchMap((ws) =>
           this.api.turn(ws.id, { content: question, mode: 'explore' }).pipe(

@@ -32,6 +32,7 @@ import {
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 4;
 const FIT_PADDING = 56;
+const READABLE_MIN_SCALE = 0.78;
 const CM_PX = 38;
 const LAYOUT_STORE = 'ideate.graphLayout.v3';
 
@@ -42,7 +43,10 @@ const LAYOUT_STORE = 'ideate.graphLayout.v3';
   template: `
     <div class="wrap">
       @if (snapshot().nodes.length === 0) {
-        <div class="empty">Empty graph. Talk in Chat or use + New Thought.</div>
+        <div class="empty mt-state">
+          <h3>Empty graph</h3>
+          <p>Talk in Chat. Cards appear here as the conversation grows.</p>
+        </div>
       }
       <ng-diagram
         [model]="model"
@@ -82,7 +86,8 @@ const LAYOUT_STORE = 'ideate.graphLayout.v3';
   `,
   styles: `
     :host, .wrap { display: block; height: 100%; position: relative; overflow: hidden; }
-    .empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--mt-text-muted); pointer-events: none; z-index: 2; }
+    .empty { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+    .empty h3 { font-size: 1rem; }
     ng-diagram {
       display: block; height: 100%;
       background-color: var(--ideate-graph-bg, #e6e8ed);
@@ -269,7 +274,6 @@ export class GraphCanvasComponent implements OnDestroy {
     this.zoomPercent.set(Math.round(scale * 100));
     if (this.fitting || Date.now() < this.fitGuardUntil) {
       this.fittedScale = scale;
-      this.atFit.set(true);
       return;
     }
     if (this.fittedScale != null && Math.abs(scale - this.fittedScale) > 0.03) {
@@ -296,11 +300,11 @@ export class GraphCanvasComponent implements OnDestroy {
     this.layoutMode.set(next);
     localStorage.setItem(LAYOUT_STORE, next);
     this.syncedKey = '';
-    void this.sync(this.snapshot()).then(() => this.fitToContent());
+    void this.sync(this.snapshot()).then(() => this.fitToContent(true));
   }
 
   fit(): void {
-    void this.fitToContent();
+    void this.fitToContent(false);
   }
 
   onSelection(ev: SelectionChangedEvent) {
@@ -428,11 +432,11 @@ export class GraphCanvasComponent implements OnDestroy {
         targetPort: ports[i].targetPort,
         routing: graphLayoutRouting(this.layoutMode()),
         data: { label: e.why ? `${e.type} · ${e.why}` : e.type, edge: e },
-      })));
+      })), { waitForMeasurements: true });
     }
     if (visible.length && !this.appliedDefaultZoom) {
       this.appliedDefaultZoom = true;
-      await this.fitToContent();
+      await this.fitToContent(true);
     }
   }
 
@@ -450,7 +454,7 @@ export class GraphCanvasComponent implements OnDestroy {
     return right > 24 && bottom > 24 && left < vw - 24 && top < vh - 24;
   }
 
-  private async fitToContent(): Promise<void> {
+  private async fitToContent(readable = false): Promise<void> {
     if (!this.ready) {
       return;
     }
@@ -463,11 +467,34 @@ export class GraphCanvasComponent implements OnDestroy {
         this.syncZoomLabel();
         return;
       }
-      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-      await this.viewport.zoomToFit({ padding: FIT_PADDING });
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      this.fittedScale = this.viewport.viewport().scale || this.viewport.scale() || 1;
-      this.atFit.set(true);
+      const viewport = await this.waitForViewport();
+      const bounds = await this.waitForBounds();
+      if (!viewport || !bounds) {
+        await this.viewport.zoomToFit({ padding: FIT_PADDING });
+        let scale = await this.waitForScaleChange();
+        if (readable && scale < READABLE_MIN_SCALE) {
+          await this.setScaleKeepingCenter(READABLE_MIN_SCALE);
+          scale = await this.waitForScale(READABLE_MIN_SCALE);
+          this.atFit.set(false);
+        } else {
+          this.atFit.set(true);
+        }
+        this.fittedScale = scale;
+        this.fitGuardUntil = Date.now() + 500;
+        this.syncZoomLabel();
+        return;
+      }
+      const availW = Math.max(1, viewport.width - FIT_PADDING * 2);
+      const availH = Math.max(1, viewport.height - FIT_PADDING * 2);
+      let fitScale = Math.min(availW / bounds.width, availH / bounds.height);
+      fitScale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, fitScale));
+      const scale = readable ? Math.max(fitScale, READABLE_MIN_SCALE) : fitScale;
+      const x = viewport.width / 2 - (bounds.x + bounds.width / 2) * scale;
+      const y = viewport.height / 2 - (bounds.y + bounds.height / 2) * scale;
+      await this.viewport.setViewport(x, y, scale);
+      const applied = await this.waitForScale(scale);
+      this.atFit.set(!readable || Math.abs(applied - fitScale) < 0.02);
+      this.fittedScale = applied;
       this.fitGuardUntil = Date.now() + 500;
       this.syncZoomLabel();
     } finally {
@@ -488,6 +515,61 @@ export class GraphCanvasComponent implements OnDestroy {
     const cx = (width / 2 - v.x) / current;
     const cy = (height / 2 - v.y) / current;
     await this.viewport.setViewport(width / 2 - cx * scale, height / 2 - cy * scale, scale);
+  }
+
+  private nextFrame(): Promise<void> {
+    return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  }
+
+  private async waitForViewport(): Promise<{ width: number; height: number } | null> {
+    for (let i = 0; i < 30; i++) {
+      const v = this.viewport.viewport();
+      const width = v.width ?? 0;
+      const height = v.height ?? 0;
+      if (width > 40 && height > 40) {
+        return { width, height };
+      }
+      await this.nextFrame();
+    }
+    return null;
+  }
+
+  private async waitForBounds(): Promise<{ x: number; y: number; width: number; height: number } | null> {
+    for (let i = 0; i < 30; i++) {
+      const nodes = this.models.nodes();
+      if (nodes.length) {
+        const bounds = this.models.computePartsBounds(nodes, this.models.edges());
+        if (bounds.width > 8 && bounds.height > 8) {
+          return bounds;
+        }
+      }
+      await this.nextFrame();
+    }
+    return null;
+  }
+
+  private async waitForScale(expected: number): Promise<number> {
+    for (let i = 0; i < 30; i++) {
+      const scale = this.viewport.scale() || this.viewport.viewport().scale || 0;
+      if (scale > 0 && Math.abs(scale - expected) < 0.03) {
+        return scale;
+      }
+      await this.nextFrame();
+    }
+    return this.viewport.scale() || this.viewport.viewport().scale || expected;
+  }
+
+  private async waitForScaleChange(): Promise<number> {
+    let last = this.viewport.scale() || this.viewport.viewport().scale || 1;
+    for (let i = 0; i < 20; i++) {
+      await this.nextFrame();
+      const scale = this.viewport.scale() || this.viewport.viewport().scale || last;
+      if (Math.abs(scale - last) < 0.005 && i > 2) {
+        return scale;
+      }
+      last = scale;
+    }
+    return last;
   }
 }
 

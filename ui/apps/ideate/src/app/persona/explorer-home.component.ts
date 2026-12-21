@@ -101,5 +101,5 @@ export class ExplorerHomeComponent {
   readonly focus = output<IdeaObject>();
   readonly cloneResearcher = output<void>();
   readonly cloneInventor = output<void>();
-  readonly open = signal(true);
+  readonly open = signal(false);
 }

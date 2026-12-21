@@ -80,7 +80,7 @@ type TreeRow =
         }
       }
       @if (groups().length === 0) {
-        <p class="muted">Empty graph. Talk in Chat or use + New Thought.</p>
+        <p class="muted">Empty graph. Talk in Chat to grow the first cards.</p>
       }
     </div>
     } @else {

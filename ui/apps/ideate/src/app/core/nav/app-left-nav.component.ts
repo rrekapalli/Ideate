@@ -25,7 +25,7 @@ import { ShellContextService } from '../shell/shell-context.service';
         <li>
           <button type="button" class="nav-icon-btn" [class.active]="shell.leftDrawer() === 'branches'" title="Branches" (click)="shell.toggleLeft('branches')">
             <mt-icon name="share" [size]="14" />
-            <span class="btn-label">Branch</span>
+            <span class="btn-label">Branches</span>
           </button>
         </li>
         <li>

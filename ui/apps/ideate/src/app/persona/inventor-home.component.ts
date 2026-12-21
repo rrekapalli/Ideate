@@ -177,5 +177,5 @@ export class InventorHomeComponent {
   readonly home = input.required<InventorHomeModel>();
   readonly product = input<ProductHomeModel | null>(null);
   readonly focus = output<IdeaObject>();
-  readonly open = signal(true);
+  readonly open = signal(false);
 }

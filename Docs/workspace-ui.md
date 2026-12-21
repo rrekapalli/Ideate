@@ -2,6 +2,18 @@
 
 The workspace **mimics a VS Code window**: three columns, a collapsible bottom tools strip, editor tabs in the center. Thinking happens in the graph and the transcript, not on a project-management dashboard.
 
+Visual chrome follows the **MoneyTree** workstation: `--mt-*` tokens, appearance (color mode, family, accent, type, frosted glass), 3rem header and footer, 48px icon rails, and side drawers. Ideate keeps that density. It does not copy MoneyTree’s trading screens.
+
+## Account home
+
+Home is **continue or start**, not a usage dashboard.
+
+- Continue: recent workspaces and any that need attention.
+- All workspaces: a compact table (name, persona, status, objects). Token counts stay on Settings → Usage and in the footer.
+- Start: a question plus a **required persona**. Nothing is pre-selected. The workspace is named from the question, then Chat runs the first Explore turn.
+
+Credits and estimated INR stay in the footer strip.
+
 Older sketch (regions only; ignore garbled labels):
 
 ![Workspace concept](./assets/workspace-concept.png)
@@ -37,6 +49,8 @@ Left and right are **collapsible drawers** (not undocked windows). Each drawer i
 
 The page is the graph. Chat is an input method (Explore), persisted in full. Agents stay off the top-level nav.
 
+On first open, the Objects drawer and Chat drawer are both open. The persona question strip stays collapsed to one line so the canvas remains the page. Auto-zoom keeps cards readable; Fit still shows the whole graph.
+
 ## Drawers (left and right)
 
 Implement both sides as the same **drawer** primitive (Angular: overlay-free side column, or CDK/Material drawer in `side` mode — not a modal).
@@ -61,7 +75,7 @@ The drawer **body** is an **explorer tree** (VS Code folder view), not a flat ic
 | --- | --- |
 | **Header (fixed)** | Current workspace name / switcher. Collapse «. Optional filter on the tree (local, not Global Search). |
 | **Body (scroll)** | The tree below. |
-| **Footer (fixed)** | Settings. **+ New** (Thought in this project, or new workspace: name + required persona). |
+| **Footer (fixed)** | **+ New thought**. Settings stays on the left icon rail. |
 
 ```text
 ▾ Objects                            ← body only; workspace name is the header
@@ -106,7 +120,7 @@ Not a SharePoint replacement. Not the home screen.
 
 Command field in the **app title bar, top right** — the IDE search box, not a left-nav item.
 
-It searches this workspace (and later, permissioned firm memory) in one place:
+Focus or Enter opens the jump palette (`Ctrl/Cmd+P`). It searches this workspace (and later, permissioned firm memory) in one place:
 
 - Objects (`H-18`, `why Pi Zero`, `200 ANSI lumens`) → jump camera and/or open the object tab
 - Documents (name, folder, link title) → open document tab if allowed
@@ -183,7 +197,7 @@ Same role as VS Code **Terminal / Problems**: tools that support the graph, not 
 | Tab | Purpose |
 | --- | --- |
 | Timeline | Object events (paper attached, H-18 revised, assumption removed). Evolution zoom vs activity zoom. |
-| Review | Gaps, contradictions, publication / exam / decision — list of object ids. |
+| Review | Gaps, contradictions, publication / exam / decision — list of object ids. Until a BATCH review lands, this lists live `contradicts` edges and current Problems. |
 | Jobs | `SIMPLE` / `NORMAL` / `DEEP` / `BATCH` status ([java-backend-ai.md](./java-backend-ai.md)). |
 | Problems | Contradictions and failed tool writes. Click jumps to the card. |
 
@@ -198,9 +212,8 @@ Same drawer primitive as the left: **fixed header**, **scrolling body**, **fixed
 | Item | Body (scroll) | Footer (fixed) |
 | --- | --- | --- |
 | **Chat** | Timestamped turns, oldest → newest. Click a message → cards it created. File chips under messages that have attachments. | **Composer** (mode + paperclip + message + Send). Never scrolls off. |
-| Insights | Graph events only (contradiction, new link, listed object ids). | Dismiss / apply selected event. |
+| Insights | Contradictions, new links, and failed writes, with the listed object ids. | Jump to the first listed card. |
 | Inspector | Fields of the selected card (peek), plus attachments on this card. | Attach / change type shortcuts. Full essay remains the object **tab**. |
-| Outline | Mini structure of the graph / current page. | — |
 
 Chat (required):
 
