@@ -14,6 +14,14 @@ import {
   SimilarObject,
   TimelineEvent,
   TranscriptMessage,
+  TalkRoot,
+  TranscriptCitation,
+  TranscriptAnnotation,
+  WorkspaceBrief,
+  WorkspaceSkill,
+  WorkspaceWatch,
+  WorkspaceCluster,
+  CompareStart,
   TurnResult,
   Attachment,
   UsageRollup,
@@ -187,14 +195,238 @@ export class IdeateApi {
     return this.http.post(this.url(`/workspaces/${workspaceId}/reuse`), body);
   }
 
-  transcript(workspaceId: string, branchId?: string): Observable<TranscriptMessage[]> {
+  transcript(workspaceId: string, branchId?: string, talkRootId?: string, tipId?: string): Observable<TranscriptMessage[]> {
+    const params = new URLSearchParams();
+    if (branchId) params.set('branchId', branchId);
+    if (talkRootId) params.set('talkRootId', talkRootId);
+    if (tipId) params.set('tipId', tipId);
+    const q = params.toString();
+    return this.http.get<TranscriptMessage[]>(this.url(`/workspaces/${workspaceId}/transcript${q ? '?' + q : ''}`));
+  }
+
+  talkRoots(workspaceId: string, branchId?: string) {
     const q = branchId ? `?branchId=${encodeURIComponent(branchId)}` : '';
-    return this.http.get<TranscriptMessage[]>(this.url(`/workspaces/${workspaceId}/transcript${q}`));
+    return this.http.get<TalkRoot[]>(this.url(`/workspaces/${workspaceId}/talk/roots${q}`));
+  }
+
+  createTalkRoot(workspaceId: string, body: { branchId?: string; title?: string; kind?: string }) {
+    return this.http.post<TalkRoot>(this.url(`/workspaces/${workspaceId}/talk/roots`), body);
+  }
+
+  talkTree(workspaceId: string, branchId?: string, talkRootId?: string, includeArchived = false) {
+    const params = new URLSearchParams();
+    if (branchId) params.set('branchId', branchId);
+    if (talkRootId) params.set('talkRootId', talkRootId);
+    if (includeArchived) params.set('includeArchived', 'true');
+    const q = params.toString();
+    return this.http.get<TranscriptMessage[]>(this.url(`/workspaces/${workspaceId}/talk/tree${q ? '?' + q : ''}`));
+  }
+
+  setTalkTip(workspaceId: string, talkRootId: string, tipId: string) {
+    return this.http.post(this.url(`/workspaces/${workspaceId}/talk/tip`), { talkRootId, tipId });
+  }
+
+  branchTalk(workspaceId: string, parentMessageId: string) {
+    return this.http.post<TalkRoot>(this.url(`/workspaces/${workspaceId}/talk/branch`), { parentMessageId });
+  }
+
+  reviseTalk(workspaceId: string, messageId: string, content: string) {
+    return this.http.post<TranscriptMessage>(this.url(`/workspaces/${workspaceId}/talk/revise`), { messageId, content });
+  }
+
+  archiveTalk(workspaceId: string, messageId: string) {
+    return this.http.post(this.url(`/workspaces/${workspaceId}/talk/archive`), { messageId });
+  }
+
+  restoreTalk(workspaceId: string, messageId: string) {
+    return this.http.post(this.url(`/workspaces/${workspaceId}/talk/restore`), { messageId });
+  }
+
+  citations(workspaceId: string, messageId: string) {
+    return this.http.get<TranscriptCitation[]>(
+      this.url(`/workspaces/${workspaceId}/talk/citations?messageId=${encodeURIComponent(messageId)}`),
+    );
+  }
+
+  compare(workspaceId: string, body: {
+    content: string;
+    mode?: string;
+    branchId?: string;
+    talkRootId?: string;
+    tipMessageId?: string;
+    models: { provider: string; model: string; effort?: string }[];
+  }) {
+    return this.http.post<CompareStart>(this.url(`/workspaces/${workspaceId}/compare`), body);
+  }
+
+  compareGroup(workspaceId: string, groupId: string) {
+    return this.http.get<TranscriptMessage[]>(this.url(`/workspaces/${workspaceId}/compare/${groupId}`));
+  }
+
+  keepCompare(workspaceId: string, assistantMessageId: string) {
+    return this.http.post<{ objectIds: string[] }>(this.url(`/workspaces/${workspaceId}/compare/keep`), { assistantMessageId });
+  }
+
+  brief(workspaceId: string, branchId?: string) {
+    const q = branchId ? `?branchId=${encodeURIComponent(branchId)}` : '';
+    return this.http.get<WorkspaceBrief | null>(this.url(`/workspaces/${workspaceId}/brief${q}`));
+  }
+
+  refreshBrief(workspaceId: string, branchId?: string) {
+    const q = branchId ? `?branchId=${encodeURIComponent(branchId)}` : '';
+    return this.http.post<WorkspaceBrief>(this.url(`/workspaces/${workspaceId}/brief/refresh${q}`), {});
+  }
+
+  saveBrief(workspaceId: string, body: { branchId?: string; bodyMarkdown: string; overridesJson?: string }) {
+    return this.http.put<WorkspaceBrief>(this.url(`/workspaces/${workspaceId}/brief`), body);
+  }
+
+  pinBrief(workspaceId: string, pinned: boolean) {
+    return this.http.post(this.url(`/workspaces/${workspaceId}/brief/pin`), { pinned });
+  }
+
+  annotations(workspaceId: string) {
+    return this.http.get<TranscriptAnnotation[]>(this.url(`/workspaces/${workspaceId}/annotations`));
+  }
+
+  annotate(workspaceId: string, body: { messageId: string; kind: string; body?: string }) {
+    return this.http.post<TranscriptAnnotation>(this.url(`/workspaces/${workspaceId}/annotations`), body);
+  }
+
+  capture(workspaceId: string, body: {
+    type: string;
+    title?: string;
+    body: string;
+    branchId?: string;
+    userMessageId?: string;
+    assistantMessageId?: string;
+  }) {
+    return this.http.post(this.url(`/workspaces/${workspaceId}/capture`), body);
+  }
+
+  instructions(workspaceId: string) {
+    return this.http.get<{ instructions: string }>(this.url(`/workspaces/${workspaceId}/instructions`));
+  }
+
+  saveInstructions(workspaceId: string, instructions: string) {
+    return this.http.put<{ instructions: string }>(this.url(`/workspaces/${workspaceId}/instructions`), { instructions });
+  }
+
+  skills(workspaceId: string) {
+    return this.http.get<WorkspaceSkill[]>(this.url(`/workspaces/${workspaceId}/skills`));
+  }
+
+  saveSkill(workspaceId: string, body: { name: string; body: string; enabled?: boolean }) {
+    return this.http.post<WorkspaceSkill>(this.url(`/workspaces/${workspaceId}/skills`), body);
+  }
+
+  watches(workspaceId: string) {
+    return this.http.get<WorkspaceWatch[]>(this.url(`/workspaces/${workspaceId}/watches`));
+  }
+
+  saveWatch(workspaceId: string, body: { kind: string; target?: string; intervalMinutes?: number }) {
+    return this.http.post<WorkspaceWatch>(this.url(`/workspaces/${workspaceId}/watches`), body);
+  }
+
+  runWatches(workspaceId: string) {
+    return this.http.post<{ notes: string[] }>(this.url(`/workspaces/${workspaceId}/watches/run`), {});
+  }
+
+  proposeImport(source: string, payload: string) {
+    return this.http.post<{ importJobId: string; threads: { title: string; messagesJson?: string }[]; workspaceHint: string }>(
+      this.url('/import/propose'),
+      { source, payload },
+    );
+  }
+
+  applyImport(workspaceId: string, importJobId: string, branchId?: string) {
+    return this.http.post<{ roots: number; workspaceId: string }>(
+      this.url(`/workspaces/${workspaceId}/import/apply`),
+      { importJobId, branchId },
+    );
+  }
+
+  exportPath(workspaceId: string, tipId?: string, branchId?: string) {
+    const params = new URLSearchParams();
+    if (tipId) params.set('tipId', tipId);
+    if (branchId) params.set('branchId', branchId);
+    const q = params.toString();
+    return this.http.get<{ markdown: string }>(this.url(`/workspaces/${workspaceId}/export/path${q ? '?' + q : ''}`));
+  }
+
+  mergePaths(workspaceId: string, tipIds: string[]) {
+    return this.http.post<{ markdown: string }>(this.url(`/workspaces/${workspaceId}/export/merge`), { tipIds });
+  }
+
+  exportWorkspaceZip(workspaceId: string, branchId?: string) {
+    const q = branchId ? `?branchId=${encodeURIComponent(branchId)}` : '';
+    return this.http.get(this.url(`/workspaces/${workspaceId}/export.zip${q}`), { responseType: 'blob' });
+  }
+
+  exportAccountZip() {
+    return this.http.get(this.url('/me/export.zip'), { responseType: 'blob' });
+  }
+
+  clusters() {
+    return this.http.get<WorkspaceCluster[]>(this.url('/me/clusters'));
+  }
+
+  saveCluster(name: string) {
+    return this.http.post<WorkspaceCluster>(this.url('/me/clusters'), { name });
+  }
+
+  assignCluster(workspaceId: string, clusterId: string) {
+    return this.http.post(this.url(`/workspaces/${workspaceId}/cluster`), { clusterId });
+  }
+
+  publish(workspaceId: string, kind: string, body: string) {
+    return this.http.post<{ id: string; kind: string }>(this.url(`/workspaces/${workspaceId}/publish`), { kind, body });
+  }
+
+  mcpRead(workspaceId: string, branchId?: string) {
+    const q = branchId ? `?branchId=${encodeURIComponent(branchId)}` : '';
+    return this.http.get<{ brief: string; objects: { id: string; title: string; type: string }[] }>(
+      this.url(`/workspaces/${workspaceId}/mcp${q}`),
+    );
+  }
+
+  dismissProblem(workspaceId: string, problemId: string) {
+    return this.http.post(this.url(`/workspaces/${workspaceId}/problems/${problemId}/dismiss`), {});
+  }
+
+  accountAiSettings() {
+    return this.http.get<{ provider?: string; model?: string; ollamaBaseUrl?: string }>(this.url('/me/ai-settings'));
+  }
+
+  saveAccountAiSettings(body: { provider?: string; model?: string; ollamaBaseUrl?: string }) {
+    return this.http.put(this.url('/me/ai-settings'), body);
+  }
+
+  workspaceAiSettings(workspaceId: string) {
+    return this.http.get<Record<string, string>>(this.url(`/workspaces/${workspaceId}/ai-settings`));
+  }
+
+  saveWorkspaceAiSettings(workspaceId: string, body: Record<string, string>) {
+    return this.http.put(this.url(`/workspaces/${workspaceId}/ai-settings`), body);
   }
 
   turn(
     workspaceId: string,
-    body: { content: string; mode?: string; focusObjectIds?: string[]; attachmentIds?: string[] },
+    body: {
+      content: string;
+      mode?: string;
+      branchId?: string;
+      focusObjectIds?: string[];
+      attachmentIds?: string[];
+      talkRootId?: string;
+      parentMessageId?: string;
+      tipMessageId?: string;
+      editedFromId?: string;
+      provider?: string;
+      model?: string;
+      reasoningEffort?: string;
+      search?: boolean;
+    },
   ): Observable<TurnResult> {
     return this.http.post<TurnResult>(this.url(`/workspaces/${workspaceId}/turns`), body);
   }
@@ -290,7 +522,7 @@ export class IdeateApi {
       params.set('category', opts.category);
     }
     const qs = params.toString();
-    return this.http.get<{ objects: IdeaObject[]; documents: DocumentItem[] }>(
+    return this.http.get<{ objects: IdeaObject[]; documents: DocumentItem[]; messages?: TranscriptMessage[] }>(
       this.url(`/workspaces/${workspaceId}/search${qs ? '?' + qs : ''}`),
     );
   }

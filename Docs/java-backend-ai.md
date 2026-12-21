@@ -2,7 +2,7 @@
 
 How the **Java 25 API** must spend tokens so Ideate stays solvent. Local **PostgreSQL + Apache AGE + pgvector** is the memory. ChatGPT, Grok, Copilot, and **Ollama** are interchangeable inference. The model is never the store.
 
-No application code yet. This file is the contract the first backend scaffold must follow. Stack: [technology-stack.md](./technology-stack.md). Agents: [architecture.md](./architecture.md). Objects: [object-model.md](./object-model.md).
+Assemble uses the active talk path, workspace instructions, and a brief extract only when the brief is pinned. Per-turn provider/model/effort may be requested; the server may refuse. Compare runs N models on one snapshot and holds card writes until Keep. Search keys stay in `.env`. Stack: [technology-stack.md](./technology-stack.md). Agents: [architecture.md](./architecture.md). Objects: [object-model.md](./object-model.md).
 
 ## Why this exists
 

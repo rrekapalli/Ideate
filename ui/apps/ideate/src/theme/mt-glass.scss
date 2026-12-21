@@ -23,7 +23,15 @@ html[data-mt-glass='on'] {
   .mt-menu__panel,
   .palette,
   .home-panel,
-  .theme-menu__panel {
+  .theme-menu__panel,
+  .talk-map,
+  .compare-page .col,
+  .brief-page,
+  .composer,
+  .msg-actions,
+  .profile-page section,
+  .import-wizard,
+  .talk-tree {
     background: var(--mt-glass-bg);
     border-color: var(--mt-glass-border);
     backdrop-filter: blur(var(--mt-glass-blur, 22px)) saturate(1.25);
@@ -115,7 +123,15 @@ html[data-mt-glass='on'].app-dark body {
     .mt-menu__panel,
     .palette,
     .home-panel,
-    .theme-menu__panel {
+    .theme-menu__panel,
+    .talk-map,
+    .compare-page .col,
+    .brief-page,
+    .composer,
+    .msg-actions,
+    .profile-page section,
+    .import-wizard,
+    .talk-tree {
       background: var(--mt-surface-card, var(--surface-card));
       backdrop-filter: none;
       -webkit-backdrop-filter: none;

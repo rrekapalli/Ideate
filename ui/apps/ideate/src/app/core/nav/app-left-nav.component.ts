@@ -34,6 +34,12 @@ import { ShellContextService } from '../shell/shell-context.service';
             <span class="btn-label">Reports</span>
           </button>
         </li>
+        <li>
+          <button type="button" class="nav-icon-btn" [class.active]="shell.leftDrawer() === 'talk'" title="Talk" (click)="shell.toggleLeft('talk')">
+            <mt-icon name="chat" [size]="14" />
+            <span class="btn-label">Talk</span>
+          </button>
+        </li>
       </ul>
       <ul class="nav-menu nav-menu--end">
         <li>

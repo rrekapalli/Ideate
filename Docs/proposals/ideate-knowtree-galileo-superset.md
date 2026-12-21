@@ -1,13 +1,13 @@
 # Proposal: Ideate as a superset of KnowTree and Galileo
 
-**Status:** proposal. Not adopted product brief.  
+**Status:** adopted. Working briefs in `Docs/` now carry the talk tree, brief, harness, Profile, and polish bar.  
 **Date:** 21 December 2026  
-**Audience:** product and engineering, before any schema or shell change.  
+**Audience:** product and engineering.  
 **Read with:** [vision.md](../vision.md) · [product-brief.md](../product-brief.md) · [object-model.md](../object-model.md) · [workspace-ui.md](../workspace-ui.md) · [architecture.md](../architecture.md) · [java-backend-ai.md](../java-backend-ai.md) · [market-landscape.md](../market-landscape.md)
 
 This document drafts every feature that is a natural extension of Ideate after inspecting [KnowTree](https://knowtree.chat/) and [Galileo](https://galileochat.com/). The target product is Ideate with the useful surface of both, plus the idea-evolution engine Ideate already owns.
 
-Adoption requires a later revision of the working briefs. Until then, this file is the design record. Application code stays unchanged.
+Adopted defaults: hold compare writes until Keep; relational talk tree; brief extract only when pinned; import clustering with confirm; Overlay talk roots stay separate; the server may refuse a requested model; Gemini import only when a file exists; strike keeps audit.
 
 ---
 

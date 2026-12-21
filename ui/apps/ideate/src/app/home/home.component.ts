@@ -5,10 +5,12 @@ import { MtButtonComponent, MtConfirm, MtIconComponent, MtTableComponent } from 
 import { IdeateApi, PERSONAS, Persona, WorkspaceSummary, lookupLabel, personaIcon } from '@ideate/api-client';
 import { catchError, forkJoin, of, switchMap } from 'rxjs';
 import { ShellContextService } from '../core/shell/shell-context.service';
+import { ImportWizardComponent } from './import-wizard.component';
+import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'ideate-home',
-  imports: [FormsModule, MtButtonComponent, MtIconComponent, MtTableComponent],
+  imports: [FormsModule, RouterLink, MtButtonComponent, MtIconComponent, MtTableComponent, ImportWizardComponent],
   template: `
     <div class="page">
       <div class="scroll">
@@ -21,6 +23,8 @@ import { ShellContextService } from '../core/shell/shell-context.service';
             </div>
             <div class="hero-actions">
               <mt-button size="sm" variant="text" icon="refresh" [label]="'Refresh'" (clicked)="reload()" />
+              <mt-button size="sm" variant="outlined" label="Import chat" (clicked)="importOpen.set(true)" />
+              <a routerLink="/profile">Profile</a>
               <mt-button size="sm" icon="add" [label]="'New workspace'" (clicked)="focusComposer()" />
             </div>
           </header>
@@ -28,6 +32,20 @@ import { ShellContextService } from '../core/shell/shell-context.service';
           @if (error()) {
             <p class="err">{{ error() }}</p>
           }
+
+          @if (importOpen()) {
+            <ideate-import-wizard (closed)="importOpen.set(false)" (imported)="openImported($event)" />
+          }
+
+          <section class="home-panel panel">
+            <h2>Clusters</h2>
+            <div class="persona-filters">
+              @for (c of clusters(); track c.id) {
+                <button type="button" class="chip">{{ c.name }}</button>
+              }
+              <button type="button" class="chip" (click)="addCluster()">New folder</button>
+            </div>
+          </section>
 
           <div class="lists">
             <section class="home-panel panel">
@@ -295,6 +313,8 @@ export class HomeComponent {
   readonly error = signal('');
   readonly filter = signal<'all' | Persona>('all');
   readonly busy = signal(false);
+  readonly importOpen = signal(false);
+  readonly clusters = signal<{ id: string; name: string }[]>([]);
   draft = '';
   persona: Persona | '' = '';
   readonly columns = [
@@ -355,6 +375,7 @@ export class HomeComponent {
         this.shell.credits.set(credits.balance);
         this.shell.usageMinor.set(rows.reduce((n, w) => n + w.usageMinor, 0));
         this.error.set('');
+        this.api.clusters().subscribe((c) => this.clusters.set(c));
       },
       error: (err) => this.error.set(err?.error?.error ?? 'Could not load workspaces.'),
     });
@@ -421,6 +442,17 @@ export class HomeComponent {
 
   open(ws: WorkspaceSummary): void {
     void this.router.navigate(['/workspaces', ws.id]);
+  }
+
+  openImported(id: string): void {
+    this.importOpen.set(false);
+    void this.router.navigate(['/workspaces', id]);
+  }
+
+  addCluster(): void {
+    const name = prompt('Folder name');
+    if (!name?.trim()) return;
+    this.api.saveCluster(name.trim()).subscribe(() => this.api.clusters().subscribe((c) => this.clusters.set(c)));
   }
 
   openById(id: unknown): void {

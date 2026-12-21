@@ -41,13 +41,19 @@ Left and right are **collapsible drawers** (not undocked windows). Each drawer i
 
 | IDE region | Ideate |
 | --- | --- |
-| Activity bar + explorer | **Left drawer** — tree (Objects, Documents, Branches). |
-| Editor group | **Center** — Graph tab; object pages; **document tabs**. |
+| Activity bar + explorer | **Left drawer** — tree (Objects, Documents, Branches, Reports, Talk). |
+| Editor group | **Center** — Graph tab (default, not closable); Talk, Brief, Compare; object pages; **document tabs**. |
 | Panel (Terminal) | **Bottom tools** — Timeline, Review, Jobs, Problems. |
 | Secondary sidebar | **Right drawer** — Chat (and Insights / Inspector / Outline). |
 | Title bar search | **Global Search**, top right — not a left-nav item. |
 
-The page is the graph. Chat is an input method (Explore), persisted in full. Agents stay off the top-level nav.
+The page is the graph. Chat is an input method (Explore), persisted in full as a talk tree. Talk, Brief, and Compare are extra center tabs. Agents stay off the top-level nav.
+
+## Profile, theming, and polish
+
+Account **Profile** (`/profile`) is the canonical appearance surface: color mode, theme family, accent, font family, font size, and **Frosted glass**. Workspace Settings keeps Appearance as a shortcut. Header Profile is on Home and in a workspace. Appearance stays in `localStorage` (`ideate.appearance.v2`). When `html[data-mt-glass='on']`, glass covers Talk map chrome, Compare columns, Brief, composer, message actions, Profile, import wizard, and the command palette. Graph cards stay opaque enough to scan.
+
+New surfaces use `--mt-*` and `--ideate-*` tokens, empty/loading/error states, 48px icon hits, `--mt-primary` focus rings, and 120–180ms motion that honors `prefers-reduced-motion`. Chat shows distinct bubbles, model chips, citation chips, annotation marks, and Thinking with elapsed time. Talk-map nodes stay quieter than idea cards.
 
 On first open, the Objects drawer and Chat drawer are both open. The persona question strip stays collapsed to one line so the canvas remains the page. Auto-zoom keeps cards readable; Fit still shows the whole graph.
 
@@ -98,6 +104,7 @@ The drawer **body** is an **explorer tree** (VS Code folder view), not a flat ic
 | **Objects** | Cards (auto-grouped by type; optional user folders later). | Single-click: focus camera on the graph. Double-click / Enter: [full object page](#full-object-page) tab. |
 | **Documents** | User-built folders + items. Items are usually **links** to SharePoint / OneDrive / a DMS (or a stored file). Engagement-scoped. | If the user **may access** it: open a **document tab** in the center. If not: omit from the tree or show locked — never open. |
 | **Branches** | Mainstream and overlays. | Switch branch / show overlay. |
+| **Talk** | Talk roots and messages on the active idea-graph branch. | Click a message to open that path in Chat. |
 | **Settings** | Opened from the **footer**, not as a deep tree. | Persona, LLM provider (cloud or Ollama / LM Studio / URL), evidence policy, privacy. |
 
 Workspace switcher is the **drawer header**. **+ New workspace** is the **drawer footer**. After signup: zero workspaces.

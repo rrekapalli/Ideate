@@ -11,10 +11,13 @@ import java.util.List;
 public class SearchService {
     private final RetrievalService retrievalService;
     private final DocumentService documentService;
+    private final com.ideate.transcript.TranscriptService transcript;
 
-    public SearchService(RetrievalService retrievalService, DocumentService documentService) {
+    public SearchService(RetrievalService retrievalService, DocumentService documentService,
+                         com.ideate.transcript.TranscriptService transcript) {
         this.retrievalService = retrievalService;
         this.documentService = documentService;
+        this.transcript = transcript;
     }
 
     public SearchResult search(String workspaceId, String query) {
@@ -25,7 +28,7 @@ public class SearchService {
         boolean hasText = query != null && !query.isBlank();
         boolean hasFilter = (type != null && !type.isBlank()) || (category != null && !category.isBlank());
         if (!hasText && !hasFilter) {
-            return new SearchResult(List.of(), List.of());
+            return new SearchResult(List.of(), List.of(), List.of());
         }
         List<IdeaObject> objects = retrievalService.searchObjects(workspaceId, query == null ? "" : query.trim(), 20, type, category);
         String q = query == null ? "" : query.toLowerCase();
@@ -33,8 +36,12 @@ public class SearchService {
                 .filter(i -> i.name().toLowerCase().contains(q) || i.url().toLowerCase().contains(q))
                 .limit(20)
                 .toList();
-        return new SearchResult(objects, docs);
+        List<com.ideate.transcript.TranscriptService.TranscriptMessage> messages = !hasText
+                ? List.of()
+                : transcript.search(workspaceId, query.trim(), 20);
+        return new SearchResult(objects, docs, messages);
     }
 
-    public record SearchResult(List<IdeaObject> objects, List<DocumentService.Item> documents) {}
+    public record SearchResult(List<IdeaObject> objects, List<DocumentService.Item> documents,
+                               List<com.ideate.transcript.TranscriptService.TranscriptMessage> messages) {}
 }

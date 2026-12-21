@@ -18,6 +18,6 @@ Read these in order if you are new to the project:
 12. [Use cases](./use-cases/README.md) — Student, Researcher, Inventor, Analyst, Explorer, consulting, engagement features, Big Four comparison
 13. [Open questions](./open-questions.md) — what still needs refinement
 14. [Proxmox deployment](./deployment-proxmox.md) — LXC VMIDs 7201/7202/7203 on the local host
-15. [Proposals](./proposals/ideate-knowtree-galileo-superset.md) — KnowTree + Galileo superset draft (not adopted brief)
+15. [Proposals](./proposals/ideate-knowtree-galileo-superset.md) — KnowTree + Galileo superset (adopted; working briefs revised)
 
 These files are the working memory of the product, not marketing copy. Prefer revising them over adding application code until the object model and first workspace feel stable. Proposals stay drafts until a working brief is revised.

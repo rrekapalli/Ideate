@@ -1,0 +1,457 @@
+package com.ideate.harness;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ideate.Ids;
+import com.ideate.graph.GraphService;
+import com.ideate.graph.IdeaObject;
+import com.ideate.transcript.TranscriptService;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+import java.io.ByteArrayOutputStream;
+
+@Service
+public class HarnessService {
+    private final JdbcTemplate jdbc;
+    private final GraphService graph;
+    private final TranscriptService transcript;
+    private final ObjectMapper mapper;
+
+    public HarnessService(JdbcTemplate jdbc, GraphService graph, TranscriptService transcript, ObjectMapper mapper) {
+        this.jdbc = jdbc;
+        this.graph = graph;
+        this.transcript = transcript;
+        this.mapper = mapper;
+    }
+
+    public Brief getBrief(String workspaceId, String branchId) {
+        List<Brief> rows = jdbc.query("""
+                SELECT * FROM workspace_brief WHERE workspace_id = ? AND branch_id = ?
+                """, (rs, i) -> mapBrief(rs), workspaceId, branchId);
+        return rows.isEmpty() ? null : rows.getFirst();
+    }
+
+    public Brief refreshBrief(String workspaceId, String branchId, String persona) {
+        GraphService.GraphSnapshot snapshot = graph.graph(workspaceId, branchId);
+        String body = renderBrief(persona, snapshot.nodes());
+        Brief existing = getBrief(workspaceId, branchId);
+        if (existing == null) {
+            jdbc.update("""
+                    INSERT INTO workspace_brief (id, workspace_id, branch_id, version, body_markdown, status, updated_at)
+                    VALUES (?,?,?,1,?, 'current', ?)
+                    """, Ids.id("brf_"), workspaceId, branchId, body, java.sql.Timestamp.from(Instant.now()));
+        } else {
+            String merged = applyOverrides(body, existing.userOverridesJson());
+            jdbc.update("""
+                    UPDATE workspace_brief
+                    SET version = version + 1, body_markdown = ?, status = 'current', updated_at = ?
+                    WHERE id = ?
+                    """, merged, java.sql.Timestamp.from(Instant.now()), existing.id());
+        }
+        return getBrief(workspaceId, branchId);
+    }
+
+    public Brief saveBrief(String workspaceId, String branchId, String body, String overridesJson) {
+        Brief existing = getBrief(workspaceId, branchId);
+        if (existing == null) {
+            refreshBrief(workspaceId, branchId, "researcher");
+            existing = getBrief(workspaceId, branchId);
+        }
+        jdbc.update("""
+                UPDATE workspace_brief SET body_markdown = ?, user_overrides_json = ?, updated_at = ? WHERE id = ?
+                """, body, overridesJson == null ? "{}" : overridesJson, java.sql.Timestamp.from(Instant.now()), existing.id());
+        return getBrief(workspaceId, branchId);
+    }
+
+    public void markBriefStale(String workspaceId, String branchId) {
+        jdbc.update("UPDATE workspace_brief SET status = 'stale' WHERE workspace_id = ? AND branch_id = ?",
+                workspaceId, branchId);
+    }
+
+    public Annotation annotate(String workspaceId, String messageId, String kind, String body, String createdBy) {
+        String id = Ids.id("ann_");
+        jdbc.update("""
+                INSERT INTO transcript_annotation (id, workspace_id, message_id, kind, body, created_by, created_at)
+                VALUES (?,?,?,?,?,?,?)
+                """, id, workspaceId, messageId, kind, body == null ? "" : body, createdBy,
+                java.sql.Timestamp.from(Instant.now()));
+        return new Annotation(id, messageId, kind, body, createdBy, Instant.now());
+    }
+
+    public List<Annotation> annotations(String workspaceId) {
+        return jdbc.query("""
+                SELECT * FROM transcript_annotation WHERE workspace_id = ? ORDER BY created_at
+                """, (rs, i) -> new Annotation(
+                rs.getString("id"), rs.getString("message_id"), rs.getString("kind"),
+                rs.getString("body"), rs.getString("created_by"),
+                rs.getTimestamp("created_at").toInstant()), workspaceId);
+    }
+
+    public IdeaObject capture(String workspaceId, String branchId, String type, String title, String body,
+                              String userMsgId, String assistantMsgId) {
+        String safeType = type == null || type.isBlank() ? "thought" : type;
+        return graph.createObject(workspaceId, null, new GraphService.CreateObjectRequest(
+                safeType, title == null || title.isBlank() ? trim(body, 80) : title,
+                trim(body, 240), body, branchId, "original", null, "active",
+                "user:capture", userMsgId, assistantMsgId, null, null, List.of(), List.of(), null));
+    }
+
+    public List<Skill> skills(String workspaceId) {
+        return jdbc.query("SELECT * FROM workspace_skill WHERE workspace_id = ? ORDER BY name",
+                (rs, i) -> new Skill(rs.getString("id"), rs.getString("name"), rs.getString("body"),
+                        rs.getBoolean("enabled")), workspaceId);
+    }
+
+    public Skill saveSkill(String workspaceId, String name, String body, boolean enabled) {
+        String id = Ids.id("skl_");
+        jdbc.update("""
+                INSERT INTO workspace_skill (id, workspace_id, name, body, enabled, created_at)
+                VALUES (?,?,?,?,?,?)
+                """, id, workspaceId, name, body, enabled, java.sql.Timestamp.from(Instant.now()));
+        return new Skill(id, name, body, enabled);
+    }
+
+    public void seedSkills(String workspaceId, String persona) {
+        if (!skills(workspaceId).isEmpty()) {
+            return;
+        }
+        saveSkill(workspaceId, "Claim check", "Before a report, list unsupported claims and missing citations.", true);
+        if ("student".equalsIgnoreCase(persona)) {
+            saveSkill(workspaceId, "Misconception write-up", "Name the prior belief, the challenge, and the revised concept.", true);
+        }
+    }
+
+    public List<Watch> watches(String workspaceId) {
+        return jdbc.query("SELECT * FROM workspace_watch WHERE workspace_id = ? ORDER BY created_at",
+                (rs, i) -> new Watch(rs.getString("id"), rs.getString("kind"), rs.getString("target"),
+                        rs.getInt("interval_minutes"), rs.getBoolean("enabled")), workspaceId);
+    }
+
+    public Watch saveWatch(String workspaceId, String kind, String target, int interval) {
+        String id = Ids.id("wch_");
+        jdbc.update("""
+                INSERT INTO workspace_watch (id, workspace_id, kind, target, interval_minutes, enabled, created_at)
+                VALUES (?,?,?,?,?, TRUE, ?)
+                """, id, workspaceId, kind, target, interval, java.sql.Timestamp.from(Instant.now()));
+        return new Watch(id, kind, target, interval, true);
+    }
+
+    public List<String> runWatches(String workspaceId) {
+        List<String> notes = new ArrayList<>();
+        Brief brief = null;
+        for (Watch watch : watches(workspaceId)) {
+            if (!watch.enabled()) {
+                continue;
+            }
+            if ("brief-stale".equals(watch.kind())) {
+                notes.add("Brief watch: refresh if cards changed.");
+            } else if ("graph-review".equals(watch.kind())) {
+                notes.add("Graph review watch queued.");
+            } else if ("url".equals(watch.kind()) && watch.target() != null) {
+                notes.add("URL watch: " + watch.target());
+                jdbc.update("""
+                        INSERT INTO graph_problem (id, workspace_id, kind, message, object_ids)
+                        VALUES (?, ?, 'watch', ?, '{}')
+                        """, Ids.id("prb_"), workspaceId, "Watched source may have changed: " + watch.target());
+            }
+            jdbc.update("UPDATE workspace_watch SET last_run_at = ? WHERE id = ?",
+                    java.sql.Timestamp.from(Instant.now()), watch.id());
+        }
+        return notes;
+    }
+
+    public Map<String, Object> proposeImport(String accountId, String source, String payload) {
+        String id = Ids.id("imp_");
+        List<Map<String, String>> threads = parseImport(source, payload);
+        Map<String, Object> proposal = new LinkedHashMap<>();
+        proposal.put("threads", threads);
+        proposal.put("workspaceHint", threads.isEmpty() ? "Imported talks" : threads.getFirst().get("title"));
+        try {
+            jdbc.update("""
+                    INSERT INTO import_job (id, account_id, source, status, counts_json, proposal_json, created_at)
+                    VALUES (?,?,?, 'proposed', ?, ?, ?)
+                    """, id, accountId, source, "{\"threads\":" + threads.size() + "}",
+                    mapper.writeValueAsString(proposal), java.sql.Timestamp.from(Instant.now()));
+        } catch (Exception ex) {
+            throw new IllegalStateException(ex);
+        }
+        proposal.put("importJobId", id);
+        return proposal;
+    }
+
+    public Map<String, Object> applyImport(String accountId, String importJobId, String workspaceId, String branchId) {
+        String json = jdbc.queryForObject("SELECT proposal_json FROM import_job WHERE id = ?", String.class, importJobId);
+        int roots = 0;
+        try {
+            JsonNode root = mapper.readTree(json == null ? "{}" : json);
+            for (JsonNode thread : root.path("threads")) {
+                var talk = transcript.createRoot(workspaceId, branchId, thread.path("title").asText("Imported"), "explore");
+                String parent = null;
+                JsonNode messages = thread.path("messages");
+                if (!messages.isArray() && thread.hasNonNull("messagesJson")) {
+                    messages = mapper.readTree(thread.path("messagesJson").asText("[]"));
+                }
+                if (!messages.isArray() && thread.hasNonNull("messagesJson") == false && thread.path("messagesJson").isMissingNode()) {
+                    messages = mapper.readTree("[]");
+                }
+                for (JsonNode msg : messages) {
+                    var saved = transcript.append(workspaceId, branchId,
+                            msg.path("role").asText("user"),
+                            msg.path("content").asText(""),
+                            "explore", talk.id(), parent, null);
+                    parent = saved.id();
+                }
+                roots++;
+            }
+        } catch (Exception ex) {
+            throw new IllegalStateException(ex);
+        }
+        jdbc.update("UPDATE import_job SET status = 'applied', workspace_id = ?, finished_at = ? WHERE id = ?",
+                workspaceId, java.sql.Timestamp.from(Instant.now()), importJobId);
+        return Map.of("roots", roots, "workspaceId", workspaceId);
+    }
+
+    public byte[] exportWorkspace(String workspaceId, String branchId) {
+        try {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            try (ZipOutputStream zip = new ZipOutputStream(out)) {
+                put(zip, "graph.json", mapper.writeValueAsString(graph.graph(workspaceId, branchId)));
+                put(zip, "talk.json", mapper.writeValueAsString(transcript.tree(workspaceId, branchId, null, true)));
+                put(zip, "transcript.md", pathMarkdown(workspaceId, branchId, null));
+                Brief brief = getBrief(workspaceId, branchId);
+                put(zip, "brief.md", brief == null ? "" : brief.bodyMarkdown());
+            }
+            return out.toByteArray();
+        } catch (Exception ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    public byte[] exportAccount(String accountId, java.util.List<String> workspaceIds) {
+        try {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            try (ZipOutputStream zip = new ZipOutputStream(out)) {
+                for (String workspaceId : workspaceIds) {
+                    String prefix = workspaceId + "/";
+                    put(zip, prefix + "graph.json", mapper.writeValueAsString(graph.graph(workspaceId, null)));
+                    put(zip, prefix + "talk.json", mapper.writeValueAsString(transcript.tree(workspaceId, null, null, true)));
+                    put(zip, prefix + "transcript.md", pathMarkdown(workspaceId, null, null));
+                    Brief brief = getBrief(workspaceId, graph.graph(workspaceId, null).nodes().isEmpty()
+                            ? null
+                            : graph.graph(workspaceId, null).nodes().getFirst().branchId());
+                    put(zip, prefix + "brief.md", brief == null ? "" : brief.bodyMarkdown());
+                }
+            }
+            return out.toByteArray();
+        } catch (Exception ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    public String pathMarkdown(String workspaceId, String branchId, String tipId) {
+        StringBuilder sb = new StringBuilder("# Talk path\n\n");
+        List<TranscriptService.TranscriptMessage> path = tipId == null
+                ? transcript.list(workspaceId, branchId)
+                : transcript.pathTo(tipId, true);
+        for (var msg : path) {
+            sb.append("## ").append(msg.role()).append(" · ").append(msg.createdAt()).append("\n\n");
+            sb.append(msg.content()).append("\n\n");
+        }
+        return sb.toString();
+    }
+
+    public String mergeMarkdown(String workspaceId, List<String> tipIds) {
+        StringBuilder sb = new StringBuilder("# Merged talk paths\n\n");
+        java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<>();
+        for (String tip : tipIds) {
+            for (var msg : transcript.pathTo(tip, true)) {
+                if (seen.add(msg.id())) {
+                    sb.append("## ").append(msg.role()).append("\n\n").append(msg.content()).append("\n\n");
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    public List<Cluster> clusters(String accountId) {
+        return jdbc.query("SELECT * FROM workspace_cluster WHERE account_id = ? ORDER BY name",
+                (rs, i) -> new Cluster(rs.getString("id"), rs.getString("name")), accountId);
+    }
+
+    public Cluster saveCluster(String accountId, String name) {
+        String id = Ids.id("clu_");
+        jdbc.update("INSERT INTO workspace_cluster (id, account_id, name, created_at) VALUES (?,?,?,?)",
+                id, accountId, name, java.sql.Timestamp.from(Instant.now()));
+        return new Cluster(id, name);
+    }
+
+    public void assignCluster(String workspaceId, String clusterId) {
+        jdbc.update("UPDATE workspace SET cluster_id = ? WHERE id = ?", clusterId, workspaceId);
+    }
+
+    public Map<String, Object> publish(String workspaceId, String kind, String body) {
+        String id = Ids.id("pub_");
+        jdbc.update("INSERT INTO published_view (id, workspace_id, kind, body, created_at) VALUES (?,?,?,?,?)",
+                id, workspaceId, kind, body, java.sql.Timestamp.from(Instant.now()));
+        return Map.of("id", id, "kind", kind);
+    }
+
+    public Map<String, Object> mcpRead(String workspaceId, String branchId) {
+        Brief brief = getBrief(workspaceId, branchId);
+        return Map.of(
+                "brief", brief == null ? "" : brief.bodyMarkdown(),
+                "objects", graph.graph(workspaceId, branchId).nodes().stream()
+                        .map(n -> Map.of("id", n.displayId(), "title", n.title(), "type", n.type()))
+                        .toList()
+        );
+    }
+
+    public void setInstructions(String workspaceId, String instructions) {
+        jdbc.update("UPDATE workspace SET instructions = ? WHERE id = ?",
+                instructions == null ? "" : instructions, workspaceId);
+    }
+
+    public String instructions(String workspaceId) {
+        return jdbc.queryForObject("SELECT instructions FROM workspace WHERE id = ?", String.class, workspaceId);
+    }
+
+    public void setBriefPinned(String workspaceId, boolean pinned) {
+        jdbc.update("UPDATE workspace SET brief_pinned = ? WHERE id = ?", pinned, workspaceId);
+    }
+
+    private List<Map<String, String>> parseImport(String source, String payload) {
+        List<Map<String, String>> threads = new ArrayList<>();
+        if (payload == null || payload.isBlank()) {
+            return threads;
+        }
+        try {
+            JsonNode root = mapper.readTree(payload);
+            if (root.isArray()) {
+                for (JsonNode conv : root) {
+                    threads.add(threadFromChatGpt(conv));
+                }
+            } else if (root.has("conversations")) {
+                for (JsonNode conv : root.path("conversations")) {
+                    threads.add(threadFromChatGpt(conv));
+                }
+            } else {
+                Map<String, String> one = new LinkedHashMap<>();
+                one.put("title", source);
+                one.put("messagesJson", payload);
+                threads.add(one);
+            }
+        } catch (Exception ex) {
+            Map<String, String> one = new LinkedHashMap<>();
+            one.put("title", source + " import");
+            one.put("messagesJson", payload);
+            threads.add(one);
+        }
+        return threads;
+    }
+
+    private Map<String, String> threadFromChatGpt(JsonNode conv) throws Exception {
+        Map<String, String> thread = new LinkedHashMap<>();
+        thread.put("title", conv.path("title").asText("Imported conversation"));
+        List<Map<String, String>> messages = new ArrayList<>();
+        JsonNode mapping = conv.path("mapping");
+        if (mapping.isObject()) {
+            mapping.fields().forEachRemaining(entry -> {
+                JsonNode message = entry.getValue().path("message");
+                if (message.isMissingNode() || message.path("content").isMissingNode()) {
+                    return;
+                }
+                String role = message.path("author").path("role").asText("user");
+                String text = extractText(message.path("content"));
+                if (!text.isBlank()) {
+                    messages.add(Map.of("role", "assistant".equals(role) ? "assistant" : "user", "content", text));
+                }
+            });
+        } else if (conv.path("messages").isArray()) {
+            for (JsonNode msg : conv.path("messages")) {
+                messages.add(Map.of(
+                        "role", msg.path("role").asText("user"),
+                        "content", msg.path("content").asText("")));
+            }
+        }
+        thread.put("messagesJson", mapper.writeValueAsString(messages));
+        return thread;
+    }
+
+    private static String extractText(JsonNode content) {
+        if (content.has("parts") && content.path("parts").isArray()) {
+            StringBuilder sb = new StringBuilder();
+            for (JsonNode part : content.path("parts")) {
+                if (part.isTextual()) {
+                    sb.append(part.asText()).append('\n');
+                }
+            }
+            return sb.toString().trim();
+        }
+        return content.asText("");
+    }
+
+    private String renderBrief(String persona, List<IdeaObject> nodes) {
+        StringBuilder sb = new StringBuilder("# Workspace brief\n\n");
+        sb.append("Lens: ").append(persona == null ? "workspace" : persona).append("\n\n");
+        Map<String, List<IdeaObject>> byType = new LinkedHashMap<>();
+        for (IdeaObject node : nodes) {
+            byType.computeIfAbsent(node.type(), k -> new ArrayList<>()).add(node);
+        }
+        for (var entry : byType.entrySet()) {
+            sb.append("## ").append(entry.getKey()).append("\n\n");
+            for (IdeaObject node : entry.getValue()) {
+                sb.append("- **").append(node.displayId()).append("** ").append(node.title());
+                if (node.summary() != null && !node.summary().isBlank()) {
+                    sb.append(" — ").append(node.summary());
+                }
+                sb.append('\n');
+            }
+            sb.append('\n');
+        }
+        return sb.toString();
+    }
+
+    private String applyOverrides(String generated, String overridesJson) {
+        if (overridesJson == null || overridesJson.isBlank() || "{}".equals(overridesJson)) {
+            return generated;
+        }
+        return generated + "\n\n<!-- user overrides preserved -->\n" + overridesJson;
+    }
+
+    private static void put(ZipOutputStream zip, String name, String body) throws Exception {
+        zip.putNextEntry(new ZipEntry(name));
+        zip.write(body.getBytes(StandardCharsets.UTF_8));
+        zip.closeEntry();
+    }
+
+    private static String trim(String value, int max) {
+        if (value == null) {
+            return "";
+        }
+        String t = value.trim();
+        return t.length() <= max ? t : t.substring(0, max);
+    }
+
+    private static Brief mapBrief(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new Brief(
+                rs.getString("id"), rs.getString("workspace_id"), rs.getString("branch_id"),
+                rs.getInt("version"), rs.getString("body_markdown"), rs.getString("user_overrides_json"),
+                rs.getString("status"), rs.getTimestamp("updated_at").toInstant());
+    }
+
+    public record Brief(String id, String workspaceId, String branchId, int version, String bodyMarkdown,
+                        String userOverridesJson, String status, Instant updatedAt) {}
+    public record Annotation(String id, String messageId, String kind, String body, String createdBy, Instant createdAt) {}
+    public record Skill(String id, String name, String body, boolean enabled) {}
+    public record Watch(String id, String kind, String target, int intervalMinutes, boolean enabled) {}
+    public record Cluster(String id, String name) {}
+}

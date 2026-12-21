@@ -20,6 +20,10 @@ import {
   SimilarObject,
   TimelineEvent,
   TranscriptMessage,
+  TalkRoot,
+  TranscriptAnnotation,
+  TranscriptCitation,
+  WorkspaceBrief,
   UsageRollup,
   Workspace,
   WorkspaceBranch,
@@ -40,6 +44,10 @@ import { MdViewComponent } from '../shared/md-view.component';
 import { AttachmentListComponent } from '../shared/attachment-list.component';
 import { ancestorPath } from './chat-context';
 import { SettingsPageComponent } from './settings-page.component';
+import { TalkMapComponent } from './talk-map.component';
+import { TalkTreeComponent } from './talk-tree.component';
+import { BriefPageComponent } from './brief-page.component';
+import { ComparePageComponent } from './compare-page.component';
 import { TypeGlyphComponent } from '../shared/type-glyph.component';
 import { AttachmentStore } from './attachment.store';
 import { reportFileName as formatReportFileName, resolveReportTitle } from './report-display';
@@ -80,9 +88,13 @@ type EditorTab =
   | { kind: 'document'; item: DocumentItem }
   | { kind: 'attachment'; attachment: Attachment }
   | { kind: 'report'; reportId: string; version: WorkspaceReportVersion | null }
-  | { kind: 'settings' };
+  | { kind: 'settings' }
+  | { kind: 'talk' }
+  | { kind: 'brief' }
+  | { kind: 'compare' }
+  | { kind: 'document-preview'; title: string; markdown: string };
 
-type LeftTab = 'objects' | 'documents' | 'branches' | 'reports';
+type LeftTab = 'objects' | 'documents' | 'branches' | 'reports' | 'talk';
 type RightTab = 'chat' | 'inspector' | 'insights';
 type BottomTab = 'timeline' | 'review' | 'jobs' | 'problems';
 
@@ -96,7 +108,7 @@ type InsightRow = {
 
 @Component({
   selector: 'ideate-workspace-shell',
-  imports: [FormsModule, MtButtonComponent, MtCheckboxComponent, MtDialogComponent, MtIconComponent, MtSelectComponent, GraphCanvasComponent, ObjectPageComponent, ObjectsTreeComponent, DocsTreeComponent, BranchesTreeComponent, ReportsTreeComponent, ReportPageComponent, DrawerResizeComponent, MdViewComponent, SettingsPageComponent, TypeGlyphComponent, AttachmentListComponent, StudentHomeComponent, InventorHomeComponent, ExplorerHomeComponent, ProductHomeComponent],
+  imports: [FormsModule, MtButtonComponent, MtCheckboxComponent, MtDialogComponent, MtIconComponent, MtSelectComponent, GraphCanvasComponent, ObjectPageComponent, ObjectsTreeComponent, DocsTreeComponent, BranchesTreeComponent, ReportsTreeComponent, ReportPageComponent, DrawerResizeComponent, MdViewComponent, SettingsPageComponent, TypeGlyphComponent, AttachmentListComponent, StudentHomeComponent, InventorHomeComponent, ExplorerHomeComponent, ProductHomeComponent, TalkMapComponent, TalkTreeComponent, BriefPageComponent, ComparePageComponent],
   templateUrl: './workspace-shell.component.html',
   styleUrl: './workspace-shell.component.scss',
 })
@@ -183,6 +195,26 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   searchQuery = '';
   searchObjects = signal<IdeaObject[]>([]);
   searchDocs = signal<DocumentItem[]>([]);
+  searchMessages = signal<TranscriptMessage[]>([]);
+  talkRoots = signal<TalkRoot[]>([]);
+  talkRootId = signal<string | null>(null);
+  talkTipId = signal<string | null>(null);
+  talkTree = signal<TranscriptMessage[]>([]);
+  talkParentId = signal<string | null>(null);
+  annotations = signal<TranscriptAnnotation[]>([]);
+  citations = signal<Record<string, TranscriptCitation[]>>({});
+  brief = signal<WorkspaceBrief | null>(null);
+  briefPinned = signal(false);
+  compareColumns = signal<TranscriptMessage[]>([]);
+  compareGroupId = signal<string | null>(null);
+  commandOpen = signal(false);
+  inspectTurn = signal<TranscriptMessage | null>(null);
+  thinkStarted = signal<number | null>(null);
+  searchOn = false;
+  provider = 'ollama';
+  modelId = '';
+  effort = 'medium';
+  compareModels = 'llama3.2,gpt-4o-mini';
   searchType = '';
   searchCategory = '';
   draft = '';
@@ -255,7 +287,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
 
   explorerTab(): LeftTab {
     const d = this.shell.leftDrawer();
-    return d === 'documents' || d === 'branches' || d === 'reports' ? d : 'objects';
+    return d === 'documents' || d === 'branches' || d === 'reports' || d === 'talk' ? d : 'objects';
   }
 
   ngOnDestroy() {
@@ -273,10 +305,26 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   onKey(ev: KeyboardEvent) {
+    if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && ev.key.toLowerCase() === 'p') {
+      ev.preventDefault();
+      this.commandOpen.set(true);
+      return;
+    }
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'p') {
       ev.preventDefault();
       this.searchOpen.set(true);
       this.runSearch();
+      return;
+    }
+    if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && ev.key.toLowerCase() === 'b') {
+      ev.preventDefault();
+      const last = this.visibleChat().at(-1);
+      if (last) this.branchFrom(last);
+      return;
+    }
+    if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && ev.key.toLowerCase() === 'm') {
+      ev.preventDefault();
+      this.startCompare();
       return;
     }
     if (ev.key === 'Escape' && this.searchOpen()) {
@@ -291,7 +339,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
       this.graph.set(g);
       after?.();
     });
-    this.api.transcript(this.workspaceId, branchId).subscribe((t) => this.transcript.set(t));
+    this.refreshTalk();
     this.api.getWorkspace(this.workspaceId).subscribe((res) => {
       this.workspace.set(res.workspace);
       this.branches.set(res.branches ?? []);
@@ -331,6 +379,10 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   tabKey(tab: EditorTab): string {
     if (tab.kind === 'graph') return 'graph';
     if (tab.kind === 'settings') return 'settings';
+    if (tab.kind === 'talk') return 'talk';
+    if (tab.kind === 'brief') return 'brief';
+    if (tab.kind === 'compare') return 'compare';
+    if (tab.kind === 'document-preview') return 'preview-' + tab.title;
     if (tab.kind === 'object') return 'obj-' + tab.object.id;
     if (tab.kind === 'attachment') return 'att-' + tab.attachment.id;
     if (tab.kind === 'report') {
@@ -342,6 +394,10 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   tabLabel(tab: EditorTab): string {
     if (tab.kind === 'graph') return 'Graph';
     if (tab.kind === 'settings') return 'Settings';
+    if (tab.kind === 'talk') return 'Talk';
+    if (tab.kind === 'brief') return 'Brief';
+    if (tab.kind === 'compare') return 'Compare';
+    if (tab.kind === 'document-preview') return tab.title;
     if (tab.kind === 'object') return tab.object.displayId;
     if (tab.kind === 'attachment') return tab.attachment.originalName;
     if (tab.kind === 'report') return this.reportFileName(tab.version);
@@ -1015,6 +1071,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     this.draft = '';
     this.pendingFiles.set([]);
     this.sending.set(true);
+    this.thinkStarted.set(Date.now());
     this.scrollChat();
     const uploads$ = files.length
       ? forkJoin(files.map((file) => this.attachments.upload(file)))
@@ -1024,8 +1081,16 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
         this.api.turn(this.workspaceId, {
           content,
           mode: this.mode,
+          branchId: this.activeBranchId() ?? undefined,
           focusObjectIds: focus.map((n) => n.id),
           attachmentIds: uploaded.map((a) => a.id),
+          talkRootId: this.talkRootId() ?? undefined,
+          parentMessageId: this.talkParentId() ?? undefined,
+          tipMessageId: this.talkTipId() ?? undefined,
+          provider: this.provider || undefined,
+          model: this.modelId || undefined,
+          reasoningEffort: this.effort || undefined,
+          search: this.searchOn,
         }).subscribe({
           next: (res) => {
             this.sending.set(false);
@@ -1152,7 +1217,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   }
 
   private finishWhenReplied() {
-    this.api.transcript(this.workspaceId, this.activeBranchId() ?? undefined).subscribe((t) => {
+    this.api.transcript(this.workspaceId, this.activeBranchId() ?? undefined, this.talkRootId() ?? undefined, this.talkTipId() ?? undefined).subscribe((t) => {
       this.transcript.set(t);
       if (this.hasUsableReply()) {
         this.awaitingJobId = null;
@@ -1175,10 +1240,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   }
 
   private refreshChat() {
-    this.api.transcript(this.workspaceId, this.activeBranchId() ?? undefined).subscribe((t) => {
-      this.transcript.set(t);
-      this.scrollChat();
-    });
+    this.refreshTalk();
   }
 
   private clearPoll() {
@@ -1213,6 +1275,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     this.api.search(this.workspaceId, this.searchQuery, Object.keys(opts).length ? opts : undefined).subscribe((res) => {
       this.searchObjects.set(res.objects);
       this.searchDocs.set(res.documents);
+      this.searchMessages.set(res.messages ?? []);
     });
   }
 
@@ -1254,6 +1317,8 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
         return 'Branches';
       case 'reports':
         return 'Reports';
+      case 'talk':
+        return 'Talk';
       default:
         return 'Objects';
     }
@@ -1935,9 +2000,9 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
       }
       const v = JSON.parse(raw);
       if (typeof v.rightOpen === 'boolean') this.rightOpen.set(v.rightOpen);
-      if (v.leftDrawer === 'objects' || v.leftDrawer === 'documents' || v.leftDrawer === 'branches' || v.leftDrawer === 'reports' || v.leftDrawer === null) {
+      if (v.leftDrawer === 'objects' || v.leftDrawer === 'documents' || v.leftDrawer === 'branches' || v.leftDrawer === 'reports' || v.leftDrawer === 'talk' || v.leftDrawer === null) {
         this.shell.leftDrawer.set(v.leftDrawer);
-      } else if (v.leftOpen === true && (v.leftTab === 'objects' || v.leftTab === 'documents' || v.leftTab === 'branches' || v.leftTab === 'reports')) {
+      } else if (v.leftOpen === true && (v.leftTab === 'objects' || v.leftTab === 'documents' || v.leftTab === 'branches' || v.leftTab === 'reports' || v.leftTab === 'talk')) {
         this.shell.leftDrawer.set(v.leftTab);
       }
       const rightTab = v.rightTab === 'timeline' || v.rightTab === 'outline' ? 'chat' : v.rightTab;
@@ -1947,5 +2012,241 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     } catch {
       /* ignore */
     }
+  }
+
+  refreshTalk() {
+    const branchId = this.activeBranchId() ?? undefined;
+    this.api.talkRoots(this.workspaceId, branchId).subscribe((roots) => {
+      this.talkRoots.set(roots);
+      const root = roots.find((r) => r.id === this.talkRootId()) ?? roots[0];
+      if (root) {
+        this.talkRootId.set(root.id);
+        if (!this.talkTipId() && root.activeTipId) {
+          this.talkTipId.set(root.activeTipId);
+        }
+      }
+      this.api.transcript(this.workspaceId, branchId, this.talkRootId() ?? undefined, this.talkTipId() ?? undefined)
+        .subscribe((t) => {
+          this.transcript.set(t);
+          const tip = t.at(-1)?.id ?? this.talkTipId();
+          if (tip) this.talkTipId.set(tip);
+          this.scrollChat();
+        });
+      this.api.talkTree(this.workspaceId, branchId, this.talkRootId() ?? undefined, true)
+        .subscribe((tree) => this.talkTree.set(tree));
+    });
+    this.api.annotations(this.workspaceId).subscribe((a) => this.annotations.set(a));
+    this.api.brief(this.workspaceId, branchId).subscribe((b) => this.brief.set(b));
+  }
+
+  openCenter(kind: 'talk' | 'brief' | 'compare') {
+    const tabs = this.tabs();
+    const idx = tabs.findIndex((t) => t.kind === kind);
+    if (idx >= 0) {
+      this.activeTab.set(idx);
+      return;
+    }
+    this.tabs.set([...tabs, { kind }]);
+    this.activeTab.set(this.tabs().length - 1);
+  }
+
+  pickTalkRoot(root: TalkRoot) {
+    this.talkRootId.set(root.id);
+    this.talkTipId.set(root.activeTipId ?? null);
+    this.talkParentId.set(null);
+    this.refreshTalk();
+  }
+
+  newTalkRoot() {
+    this.api.createTalkRoot(this.workspaceId, {
+      branchId: this.activeBranchId() ?? undefined,
+      title: 'Talk',
+      kind: this.mode === 'prompt-builder' ? 'prompt-builder' : 'explore',
+    }).subscribe((root) => this.pickTalkRoot(root));
+  }
+
+  openTalkNode(m: TranscriptMessage) {
+    this.talkTipId.set(m.id);
+    this.talkParentId.set(null);
+    if (m.talkRootId) {
+      this.api.setTalkTip(this.workspaceId, m.talkRootId, m.id).subscribe();
+    }
+    this.refreshTalk();
+    this.rightOpen.set(true);
+    this.rightTab.set('chat');
+    this.highlightedMsg.set(m.id);
+    const cards = this.graph().nodes.filter((n) => n.sourceUserMessageId === m.id || n.sourceAssistantMessageId === m.id);
+    if (cards[0]) {
+      this.openObject(cards[0]);
+    }
+  }
+
+  branchFrom(m: TranscriptMessage) {
+    this.talkParentId.set(m.id);
+    this.talkTipId.set(m.id);
+    this.api.branchTalk(this.workspaceId, m.id).subscribe();
+    this.draft = '';
+  }
+
+  reviseFrom(m: TranscriptMessage) {
+    const next = prompt('Revise this turn', m.content);
+    if (next == null) return;
+    this.api.reviseTalk(this.workspaceId, m.id, next).subscribe((saved) => {
+      this.talkParentId.set(saved.id);
+      this.talkTipId.set(saved.id);
+      this.refreshTalk();
+    });
+  }
+
+  archiveMsg(m: TranscriptMessage) {
+    this.api.archiveTalk(this.workspaceId, m.id).subscribe(() => this.refreshTalk());
+  }
+
+  restoreMsg(m: TranscriptMessage) {
+    this.api.restoreTalk(this.workspaceId, m.id).subscribe(() => this.refreshTalk());
+  }
+
+  challengeMsg(m: TranscriptMessage) {
+    this.mode = 'challenge';
+    this.branchFrom(m);
+    this.draft = 'Challenge this reply: ';
+  }
+
+  inspectMsg(m: TranscriptMessage) {
+    this.inspectTurn.set(m);
+    this.rightTab.set('inspector');
+    this.rightOpen.set(true);
+    if (m.searchUsed) {
+      this.api.citations(this.workspaceId, m.id).subscribe((c) => {
+        this.citations.update((cur) => ({ ...cur, [m.id]: c }));
+      });
+    }
+  }
+
+  copyMsg(m: TranscriptMessage) {
+    void navigator.clipboard.writeText(m.content);
+  }
+
+  annotateMsg(m: TranscriptMessage, kind: string) {
+    const body = kind === 'note' || kind === 'correction' ? (prompt(kind) ?? '') : '';
+    this.api.annotate(this.workspaceId, { messageId: m.id, kind, body }).subscribe(() => this.refreshTalk());
+  }
+
+  captureSelection(type = 'thought') {
+    const text = window.getSelection()?.toString().trim();
+    if (!text) return;
+    this.api.capture(this.workspaceId, { type, body: text, title: text.slice(0, 80) }).subscribe(() => this.reloadAll());
+  }
+
+  startCompare() {
+    const content = this.draft.trim();
+    if (!content) return;
+    const models = this.compareModels.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 3)
+      .map((model) => ({ provider: model.includes('gpt') ? 'openai' : 'ollama', model, effort: this.effort }));
+    if (models.length < 2) return;
+    this.api.compare(this.workspaceId, {
+      content,
+      mode: this.mode,
+      branchId: this.activeBranchId() ?? undefined,
+      talkRootId: this.talkRootId() ?? undefined,
+      tipMessageId: this.talkTipId() ?? undefined,
+      models,
+    }).subscribe((start) => {
+      this.compareGroupId.set(start.compareGroupId);
+      this.openCenter('compare');
+      this.pollCompare(start.compareGroupId, start.jobIds.length);
+    });
+  }
+
+  pollCompare(groupId: string, expected: number) {
+    const tick = () => {
+      this.api.compareGroup(this.workspaceId, groupId).subscribe((rows) => {
+        this.compareColumns.set(rows);
+        const assistants = rows.filter((r) => r.role === 'assistant');
+        if (assistants.length < expected) {
+          setTimeout(tick, 800);
+        }
+      });
+    };
+    tick();
+  }
+
+  keepCompare(m: TranscriptMessage) {
+    this.api.keepCompare(this.workspaceId, m.id).subscribe(() => {
+      this.talkTipId.set(m.id);
+      this.reloadAll();
+    });
+  }
+
+  refreshBrief() {
+    this.api.refreshBrief(this.workspaceId, this.activeBranchId() ?? undefined).subscribe((b) => this.brief.set(b));
+  }
+
+  pinBrief(pinned: boolean) {
+    this.api.pinBrief(this.workspaceId, pinned).subscribe(() => this.briefPinned.set(pinned));
+  }
+
+  exportPath() {
+    this.api.exportPath(this.workspaceId, this.talkTipId() ?? undefined, this.activeBranchId() ?? undefined)
+      .subscribe((res) => {
+        this.tabs.set([...this.tabs(), { kind: 'document-preview', title: 'Talk path', markdown: res.markdown }]);
+        this.activeTab.set(this.tabs().length - 1);
+      });
+  }
+
+  mergeTalk() {
+    const tips = this.talkTree().filter((m) => !this.talkTree().some((c) => c.parentId === m.id)).map((m) => m.id);
+    this.api.mergePaths(this.workspaceId, tips).subscribe((res) => {
+      this.tabs.set([...this.tabs(), { kind: 'document-preview', title: 'Merged paths', markdown: res.markdown }]);
+      this.activeTab.set(this.tabs().length - 1);
+    });
+  }
+
+  dismissProblem(id: string) {
+    this.api.dismissProblem(this.workspaceId, id).subscribe(() => this.reloadAll());
+  }
+
+  runCommand(cmd: string) {
+    this.commandOpen.set(false);
+    if (cmd === 'branch') {
+      const last = this.visibleChat().at(-1);
+      if (last) this.branchFrom(last);
+    } else if (cmd === 'compare') {
+      this.startCompare();
+    } else if (cmd === 'brief') {
+      this.refreshBrief();
+      this.openCenter('brief');
+    } else if (cmd === 'export') {
+      this.exportPath();
+    } else if (cmd === 'talk') {
+      this.openCenter('talk');
+    }
+  }
+
+  thinkElapsed(): string {
+    const start = this.thinkStarted();
+    if (!start) return '';
+    return Math.max(0, Math.round((Date.now() - start) / 1000)) + 's';
+  }
+
+  annotationFor(id: string): TranscriptAnnotation[] {
+    return this.annotations().filter((a) => a.messageId === id);
+  }
+
+  isStruck(id: string): boolean {
+    return this.annotationFor(id).some((a) => a.kind === 'strike');
+  }
+
+  cardsFor(m: TranscriptMessage): IdeaObject[] {
+    return this.graph().nodes.filter((n) => n.sourceUserMessageId === m.id || n.sourceAssistantMessageId === m.id);
+  }
+
+  pathIds(): string[] {
+    return this.visibleChat().map((m) => m.id);
+  }
+
+  pathCrumb(): string {
+    const root = this.talkRoots().find((r) => r.id === this.talkRootId());
+    return (root?.title ?? 'Talk') + ' · ' + this.visibleChat().length + ' turns';
   }
 }

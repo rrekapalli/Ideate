@@ -10,7 +10,7 @@
         <h2>{{ leftTitle() }}</h2>
         <mt-button variant="icon" icon="close" size="sm" ariaLabel="Close explorer" (clicked)="shell.closeLeft()" />
       </div>
-      <div class="filter-drawer-content" [class.filter-drawer-content--flush]="explorerTab() === 'objects' || explorerTab() === 'documents' || explorerTab() === 'branches' || explorerTab() === 'reports'">
+      <div class="filter-drawer-content" [class.filter-drawer-content--flush]="explorerTab() === 'objects' || explorerTab() === 'documents' || explorerTab() === 'branches' || explorerTab() === 'reports' || explorerTab() === 'talk'">
         @switch (explorerTab()) {
           @case ('objects') {
             <ideate-objects-tree
@@ -46,6 +46,17 @@
               [persona]="workspace()?.persona ?? ''"
               (open)="openBranch($event)"
               (changed)="reloadAll()"
+            />
+          }
+          @case ('talk') {
+            <ideate-talk-tree
+              [roots]="talkRoots()"
+              [messages]="talkTree()"
+              [activeRootId]="talkRootId()"
+              [tipId]="talkTipId()"
+              (pick)="openTalkNode($event)"
+              (pickRoot)="pickTalkRoot($event)"
+              (newRoot)="newTalkRoot()"
             />
           }
           @case ('reports') {
@@ -87,7 +98,9 @@
             <mt-icon name="settings" [size]="12" />
           } @else if (tab.kind === 'report') {
             <mt-icon name="article" [size]="12" />
-          } @else if (tab.kind === 'document' || tab.kind === 'attachment') {
+          } @else if (tab.kind === 'talk' || tab.kind === 'brief' || tab.kind === 'compare') {
+            <mt-icon name="chat" [size]="12" />
+          } @else if (tab.kind === 'document' || tab.kind === 'attachment' || tab.kind === 'document-preview') {
             <mt-icon name="description" [size]="12" />
           } @else {
             <mt-icon name="sitemap" [size]="12" />
@@ -98,6 +111,9 @@
           <button type="button" class="x" (click)="closeTab(i)">×</button>
         }
       }
+      <button type="button" class="tab" (click)="openCenter('talk')">Talk</button>
+      <button type="button" class="tab" (click)="openCenter('brief')">Brief</button>
+      <button type="button" class="tab" (click)="openCenter('compare')">Compare</button>
     </nav>
     <div class="editor">
       @if (currentTab(); as tab) {
@@ -179,6 +195,31 @@
               }
             }
           </div>
+        } @else if (tab.kind === 'talk') {
+          <ideate-talk-map
+            [messages]="talkTree()"
+            [pathIds]="pathIds()"
+            [cards]="graph().nodes"
+            (select)="openTalkNode($event)"
+          />
+        } @else if (tab.kind === 'brief') {
+          <ideate-brief-page
+            [brief]="brief()"
+            [pinned]="briefPinned()"
+            (refresh)="refreshBrief()"
+            (pin)="pinBrief($event)"
+          />
+        } @else if (tab.kind === 'compare') {
+          <ideate-compare-page
+            [columns]="compareColumns()"
+            (keep)="keepCompare($event)"
+            (continueFrom)="openTalkNode($event)"
+          />
+        } @else if (tab.kind === 'document-preview') {
+          <div class="doc">
+            <h2>{{ tab.title }}</h2>
+            <ideate-md [source]="tab.markdown" />
+          </div>
         } @else if (tab.kind === 'settings') {
           <ideate-settings-page
             [name]="workspace()?.name ?? ''"
@@ -187,6 +228,7 @@
             [credits]="credits()"
             [usageMinor]="usageMinor()"
             [usage]="usage()"
+            [workspaceId]="workspaceId"
             (personaChange)="changePersona($event)"
             (cloneRequest)="cloneWorkspace($event)"
             (deleteWorkspace)="deleteWorkspace()"
@@ -247,6 +289,7 @@
                   @for (oid of p.objectIds || []; track oid) {
                     <button type="button" class="linkish" (click)="openById(oid)">{{ displayOf(oid) }}</button>
                   }
+                  <button type="button" class="linkish" (click)="dismissProblem(p.id)">Dismiss</button>
                 </div>
               }
             }
@@ -278,6 +321,15 @@
         @switch (rightTab()) {
           @case ('chat') {
             <div class="chat-thread">
+              <div class="talk-crumb">
+                <span>{{ pathCrumb() }}</span>
+                <button type="button" class="linkish" (click)="openCenter('talk')">Map</button>
+                <button type="button" class="linkish" (click)="openCenter('brief')">Brief</button>
+                <button type="button" class="linkish" (click)="captureSelection()">Capture</button>
+              </div>
+              @if (talkParentId()) {
+                <p class="branched">Branched from an earlier turn. The next send continues this fork.</p>
+              }
               @if (visibleChat().length === 0 && !waitingForReply()) {
                 <p class="chat-empty">Start a conversation. It stays with this workspace.</p>
               }
@@ -288,14 +340,36 @@
                   [class.bubble--ai]="m.role === 'assistant'"
                   [class.bubble--sys]="m.role === 'system'"
                   [class.hl]="highlightedMsg() === m.id"
+                  [class.struck]="isStruck(m.id)"
                   [attr.id]="'msg-' + m.id"
+                  (click)="m.role === 'assistant' && inspectMsg(m)"
                 >
                   <div class="meta">
                     @if (m.role !== 'system') {
                       <span class="who">{{ m.role === 'user' ? 'You' : 'Ideate' }}</span>
                     }
+                    @if (m.modelId) {
+                      <span class="chip">{{ m.modelId }}</span>
+                    }
                     <time class="when" [attr.datetime]="m.createdAt">{{ chatWhen(m.createdAt) }}</time>
                   </div>
+                  <div class="msg-actions">
+                    <button type="button" (click)="branchFrom(m); $event.stopPropagation()">Branch</button>
+                    <button type="button" (click)="reviseFrom(m); $event.stopPropagation()">Edit</button>
+                    <button type="button" (click)="archiveMsg(m); $event.stopPropagation()">Archive</button>
+                    <button type="button" (click)="challengeMsg(m); $event.stopPropagation()">Challenge</button>
+                    <button type="button" (click)="inspectMsg(m); $event.stopPropagation()">Inspect</button>
+                    <button type="button" (click)="copyMsg(m); $event.stopPropagation()">Copy</button>
+                    <button type="button" (click)="annotateMsg(m, 'strike'); $event.stopPropagation()">Strike</button>
+                    <button type="button" (click)="annotateMsg(m, 'pin'); $event.stopPropagation()">Pin</button>
+                  </div>
+                  @if (cardsFor(m).length) {
+                    <div class="card-jumps">
+                      @for (c of cardsFor(m); track c.id) {
+                        <button type="button" class="linkish" (click)="openObject(c); $event.stopPropagation()">{{ c.displayId }}</button>
+                      }
+                    </div>
+                  }
                   @if (chatText(m)) {
                     <ideate-md [source]="chatText(m)" />
                   }
@@ -313,7 +387,7 @@
                 <article class="bubble bubble--ai bubble--pending" aria-live="polite" aria-busy="true">
                   <div class="think">
                     <span class="spin" aria-hidden="true"></span>
-                    <span>Thinking…</span>
+                    <span>Thinking… {{ thinkElapsed() }}</span>
                   </div>
                 </article>
               }
@@ -330,6 +404,17 @@
             }
           }
           @case ('inspector') {
+            @if (inspectTurn(); as turn) {
+              <p class="inspect-title"><strong>Turn</strong> {{ turn.role }}</p>
+              <p class="muted">{{ turn.provider || 'default' }} · {{ turn.modelId || 'routed' }} · {{ turn.reasoningEffort || 'default effort' }}</p>
+              <p class="muted">Job {{ turn.jobClass || '—' }} · tokens {{ turn.contextTokensIn || '—' }}</p>
+              @if (turn.reasoningText) {
+                <ideate-md [source]="turn.reasoningText" />
+              }
+              @for (c of citations()[turn.id] || []; track c.id) {
+                <a [href]="c.url || '#'" target="_blank" rel="noopener">{{ c.title }}</a>
+              }
+            }
             @if (inspected(); as obj) {
               <p class="inspect-title">
                 <ideate-type-glyph [type]="obj.type" [size]="14" />
@@ -346,7 +431,7 @@
                 />
               </div>
               <mt-button size="sm" [label]="'Open tab'" (clicked)="openObject(obj)" />
-            } @else {
+            } @else if (!inspectTurn()) {
               <p class="muted">Select a card to inspect it.</p>
             }
           }
@@ -360,12 +445,21 @@
               <button type="button" (click)="clearChatFocus()" aria-label="Clear chat focus">×</button>
             </div>
           }
-          <mt-select
-            ariaLabel="Chat mode"
-            [options]="modeOptions()"
-            [value]="mode"
-            (valueChange)="mode = $event + ''"
-          />
+          <div class="composer-controls">
+            <mt-select
+              ariaLabel="Chat mode"
+              [options]="modeOptions()"
+              [value]="mode"
+              (valueChange)="mode = $event + ''"
+            />
+            <input [(ngModel)]="provider" aria-label="Provider" placeholder="Provider" />
+            <input [(ngModel)]="modelId" aria-label="Model" placeholder="Model" />
+            <select [(ngModel)]="effort" aria-label="Effort">
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+            </select>
+          </div>
           @if (pendingFiles().length) {
             <ul class="pending-files">
               @for (file of pendingFiles(); track file.name + $index; let i = $index) {
@@ -380,6 +474,10 @@
           <div class="composer-actions">
             <input #chatFiles type="file" hidden multiple [attr.accept]="acceptFiles" (change)="pickChatFiles($event)" />
             <mt-button variant="icon" icon="attach_file" ariaLabel="Attach files" (clicked)="chatFiles.click()" />
+            <mt-button size="sm" variant="outlined" [label]="searchOn ? 'Search on' : 'Search'" (clicked)="searchOn = !searchOn" />
+            <mt-button size="sm" variant="outlined" label="Compare" (clicked)="startCompare()" />
+            <mt-button size="sm" variant="outlined" label="Export" (clicked)="exportPath()" />
+            <mt-button size="sm" variant="outlined" label="Builder" (clicked)="mode = 'prompt-builder'" />
             <mt-button icon="send" [label]="'Send'" [disabled]="!canSend()" (clicked)="send()" />
           </div>
         </div>
@@ -683,6 +781,22 @@
         @for (d of searchDocs(); track d.id) {
           <button type="button" (click)="openDocument(d); searchOpen.set(false)">{{ d.name }}</button>
         }
+        @for (m of searchMessages(); track m.id) {
+          <button type="button" (click)="openTalkNode(m); searchOpen.set(false)">{{ m.role }} · {{ m.content.slice(0, 80) }}</button>
+        }
+      </div>
+    </div>
+  }
+
+  @if (commandOpen()) {
+    <div class="overlay" (click)="commandOpen.set(false)">
+      <div class="palette" (click)="$event.stopPropagation()">
+        <p class="muted">Commands</p>
+        <button type="button" (click)="runCommand('branch')">Branch talk</button>
+        <button type="button" (click)="runCommand('compare')">Compare models</button>
+        <button type="button" (click)="runCommand('brief')">Refresh brief</button>
+        <button type="button" (click)="runCommand('export')">Export path</button>
+        <button type="button" (click)="runCommand('talk')">Open talk map</button>
       </div>
     </div>
   }

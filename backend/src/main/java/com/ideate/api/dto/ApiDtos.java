@@ -44,7 +44,9 @@ public final class ApiDtos {
                                  String sourceWorkspaceId, String sourceObjectId) {}
 
     public record TurnBody(String content, String mode, String branchId, String jobClass, List<String> focusObjectIds,
-                           List<String> attachmentIds) {}
+                           List<String> attachmentIds, String talkRootId, String parentMessageId, String tipMessageId,
+                           String editedFromId, String provider, String model, String reasoningEffort,
+                           Boolean search, String compareGroupId, Boolean keepCompare) {}
 
     public record LinkAttachmentBody(String objectId) {}
 

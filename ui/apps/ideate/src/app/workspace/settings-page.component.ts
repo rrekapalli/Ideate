@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
-import { UsageEvent, UsageRollup, PERSONAS, lookupLabel } from '@ideate/api-client';
+import { FormsModule } from '@angular/forms';
+import { UsageEvent, UsageRollup, PERSONAS, lookupLabel, IdeateApi, WorkspaceSkill, WorkspaceWatch } from '@ideate/api-client';
 import { MtButtonComponent, MtTabComponent, MtTabsComponent, type MtAppearancePreference } from '@ideate/ui';
 import { AppearanceThemeControlsComponent } from '../core/theme/appearance-theme-controls.component';
 import { ThemeService } from '../core/theme/theme.service';
 
 @Component({
   selector: 'ideate-settings-page',
-  imports: [AppearanceThemeControlsComponent, MtTabsComponent, MtTabComponent, MtButtonComponent],
+  imports: [FormsModule, AppearanceThemeControlsComponent, MtTabsComponent, MtTabComponent, MtButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -77,6 +78,64 @@ import { ThemeService } from '../core/theme/theme.service';
                   </dd>
                 </div>
               </dl>
+            </section>
+          </div>
+        </mt-tab>
+        <mt-tab value="ai" label="AI">
+          <div class="pane stats">
+            <section>
+              <h2>Account model</h2>
+              <label>Provider <input [(ngModel)]="aiProvider" /></label>
+              <label>Model <input [(ngModel)]="aiModel" /></label>
+              <label>Ollama URL <input [(ngModel)]="aiBase" /></label>
+              <mt-button size="sm" label="Save account AI" (clicked)="saveAccountAi()" />
+            </section>
+            <section>
+              <h2>Workspace override</h2>
+              <label>Provider <input [(ngModel)]="wsProvider" /></label>
+              <label>Model <input [(ngModel)]="wsModel" /></label>
+              <mt-button size="sm" label="Save workspace AI" (clicked)="saveWorkspaceAi()" />
+            </section>
+            <section>
+              <h2>Instructions</h2>
+              <textarea [(ngModel)]="instructions" rows="5"></textarea>
+              <mt-button size="sm" label="Save instructions" (clicked)="saveInstructions()" />
+            </section>
+          </div>
+        </mt-tab>
+        <mt-tab value="skills" label="Skills">
+          <div class="pane stats">
+            <section>
+              <h2>Skills</h2>
+              @for (s of skills(); track s.id) {
+                <p><strong>{{ s.name }}</strong> — {{ s.body }}</p>
+              }
+              <label>Name <input [(ngModel)]="skillName" /></label>
+              <label>Body <textarea [(ngModel)]="skillBody" rows="3"></textarea></label>
+              <mt-button size="sm" label="Add skill" (clicked)="addSkill()" />
+            </section>
+            <section>
+              <h2>Watches</h2>
+              @for (w of watches(); track w.id) {
+                <p>{{ w.kind }} {{ w.target || '' }}</p>
+              }
+              <label>Kind
+                <select [(ngModel)]="watchKind">
+                  <option value="graph-review">Graph review</option>
+                  <option value="brief-stale">Brief stale</option>
+                  <option value="credit">Credit threshold</option>
+                  <option value="url">URL</option>
+                </select>
+              </label>
+              <label>Target <input [(ngModel)]="watchTarget" /></label>
+              <mt-button size="sm" label="Add watch" (clicked)="addWatch()" />
+              <mt-button size="sm" variant="outlined" label="Run watches" (clicked)="runWatches()" />
+            </section>
+            <section>
+              <h2>Export and publish</h2>
+              <mt-button size="sm" variant="outlined" label="Export workspace zip" (clicked)="exportZip()" />
+              <mt-button size="sm" variant="outlined" label="Publish brief view" (clicked)="publishBrief()" />
+              <p class="lead">Sharing, email, calendar, and MCP stay gated until auth is turned on. Published views are stored read-only.</p>
             </section>
           </div>
         </mt-tab>
@@ -231,6 +290,8 @@ import { ThemeService } from '../core/theme/theme.service';
     }
     .metric .n { display: block; font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
     .metric .l { font-size: 0.7rem; color: var(--mt-text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    label { display: grid; gap: 0.2rem; margin: 0.35rem 0; font-size: 0.8rem; }
+    input, textarea, select { font: inherit; min-height: 2rem; }
     .theme-wrap {
       padding: 0.85rem 0.95rem;
       border: 1px solid var(--mt-surface-border, #e5e7eb);
@@ -245,7 +306,9 @@ import { ThemeService } from '../core/theme/theme.service';
 })
 export class SettingsPageComponent {
   private readonly theme = inject(ThemeService);
+  private readonly api = inject(IdeateApi);
   readonly name = input('');
+  readonly workspaceId = input('');
   readonly persona = input('');
   readonly branch = input('');
   readonly credits = input(0);
@@ -262,6 +325,18 @@ export class SettingsPageComponent {
   readonly lookupLabel = lookupLabel;
   readonly personas = PERSONAS;
   pref: MtAppearancePreference = this.theme.getLastApplied();
+  aiProvider = 'ollama';
+  aiModel = '';
+  aiBase = '';
+  wsProvider = '';
+  wsModel = '';
+  instructions = '';
+  skillName = '';
+  skillBody = '';
+  watchKind = 'graph-review';
+  watchTarget = '';
+  readonly skills = signal<WorkspaceSkill[]>([]);
+  readonly watches = signal<WorkspaceWatch[]>([]);
 
   constructor() {
     effect(() => {
@@ -275,6 +350,88 @@ export class SettingsPageComponent {
       if (!this.clonePersonaTouched && next) {
         this.clonePersonaValue.set(next);
       }
+    });
+    effect(() => {
+      const id = this.workspaceId();
+      if (id) {
+        this.loadHarness(id);
+      }
+    });
+  }
+
+  private loadHarness(id: string) {
+    this.api.accountAiSettings().subscribe((s) => {
+      this.aiProvider = s.provider || 'ollama';
+      this.aiModel = s.model || '';
+      this.aiBase = s.ollamaBaseUrl || '';
+    });
+    this.api.workspaceAiSettings(id).subscribe((s) => {
+      this.wsProvider = s['provider'] || '';
+      this.wsModel = s['model'] || '';
+    });
+    this.api.instructions(id).subscribe((s) => this.instructions = s.instructions || '');
+    this.api.skills(id).subscribe((s) => this.skills.set(s));
+    this.api.watches(id).subscribe((w) => this.watches.set(w));
+  }
+
+  saveAccountAi() {
+    this.api.saveAccountAiSettings({ provider: this.aiProvider, model: this.aiModel, ollamaBaseUrl: this.aiBase }).subscribe();
+  }
+
+  saveWorkspaceAi() {
+    const id = this.workspaceId();
+    if (!id) return;
+    this.api.saveWorkspaceAiSettings(id, { provider: this.wsProvider, model: this.wsModel }).subscribe();
+  }
+
+  saveInstructions() {
+    const id = this.workspaceId();
+    if (!id) return;
+    this.api.saveInstructions(id, this.instructions).subscribe();
+  }
+
+  addSkill() {
+    const id = this.workspaceId();
+    if (!id || !this.skillName.trim()) return;
+    this.api.saveSkill(id, { name: this.skillName, body: this.skillBody }).subscribe(() => {
+      this.skillName = '';
+      this.skillBody = '';
+      this.api.skills(id).subscribe((s) => this.skills.set(s));
+    });
+  }
+
+  addWatch() {
+    const id = this.workspaceId();
+    if (!id) return;
+    this.api.saveWatch(id, { kind: this.watchKind, target: this.watchTarget }).subscribe(() => {
+      this.api.watches(id).subscribe((w) => this.watches.set(w));
+    });
+  }
+
+  runWatches() {
+    const id = this.workspaceId();
+    if (!id) return;
+    this.api.runWatches(id).subscribe();
+  }
+
+  exportZip() {
+    const id = this.workspaceId();
+    if (!id) return;
+    this.api.exportWorkspaceZip(id).subscribe((blob) => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'ideate-workspace.zip';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  }
+
+  publishBrief() {
+    const id = this.workspaceId();
+    if (!id) return;
+    this.api.brief(id).subscribe((b) => {
+      this.api.publish(id, 'brief', b?.bodyMarkdown || '').subscribe();
     });
   }
 

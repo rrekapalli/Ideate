@@ -78,6 +78,12 @@ public class JobService {
                 jobMapper(), workspaceId);
     }
 
+    public List<JobRecord> listQueued(String jobClass) {
+        return jdbc.query(
+                "SELECT * FROM ai_job WHERE class = ? AND status = 'queued' ORDER BY created_at ASC LIMIT 20",
+                jobMapper(), jobClass);
+    }
+
     private org.springframework.jdbc.core.RowMapper<JobRecord> jobMapper() {
         return (rs, i) -> new JobRecord(
                 rs.getString("id"),

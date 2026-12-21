@@ -223,10 +223,47 @@ public class WorkspaceService {
             String newId = Ids.id("msg_");
             ids.put(str(row.get("id")), newId);
             jdbc.update("""
-                    INSERT INTO transcript_message (id, workspace_id, branch_id, role, content, mode, created_at)
-                    VALUES (?,?,?,?,?,?,?)
+                    INSERT INTO transcript_message (
+                        id, workspace_id, branch_id, role, content, mode, created_at,
+                        parent_id, talk_root_id, sibling_order, path_status, edited_from_id,
+                        provider, model_id, reasoning_effort, job_class, talk_summary, compare_group_id)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                     """,
-                    newId, destWs, branch, row.get("role"), row.get("content"), row.get("mode"), row.get("created_at"));
+                    newId, destWs, branch, row.get("role"), row.get("content"), row.get("mode"), row.get("created_at"),
+                    null, null, row.get("sibling_order"), row.get("path_status"), null,
+                    row.get("provider"), row.get("model_id"), row.get("reasoning_effort"), row.get("job_class"),
+                    row.get("talk_summary"), row.get("compare_group_id"));
+        }
+        Map<String, String> roots = new HashMap<>();
+        List<Map<String, Object>> rootRows = jdbc.queryForList(
+                "SELECT * FROM talk_root WHERE workspace_id = ? ORDER BY created_at", sourceWs);
+        for (Map<String, Object> row : rootRows) {
+            String branch = branches.get(str(row.get("branch_id")));
+            if (branch == null) {
+                continue;
+            }
+            String newRoot = Ids.id("tlk_");
+            roots.put(str(row.get("id")), newRoot);
+            jdbc.update("""
+                    INSERT INTO talk_root (id, workspace_id, branch_id, title, kind, active_tip_id, created_at)
+                    VALUES (?,?,?,?,?,?,?)
+                    """, newRoot, destWs, branch, row.get("title"), row.get("kind"),
+                    ids.get(str(row.get("active_tip_id"))), row.get("created_at"));
+        }
+        for (Map<String, Object> row : rows) {
+            String newId = ids.get(str(row.get("id")));
+            if (newId == null) {
+                continue;
+            }
+            jdbc.update("""
+                    UPDATE transcript_message
+                    SET parent_id = ?, talk_root_id = ?, edited_from_id = ?
+                    WHERE id = ?
+                    """,
+                    ids.get(str(row.get("parent_id"))),
+                    roots.get(str(row.get("talk_root_id"))),
+                    ids.get(str(row.get("edited_from_id"))),
+                    newId);
         }
         return ids;
     }

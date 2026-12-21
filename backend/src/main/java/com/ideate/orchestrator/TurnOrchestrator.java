@@ -72,6 +72,8 @@ public class TurnOrchestrator {
     private final EmbedService embedService;
     private final ConversationCacheService cacheService;
     private final AttachmentService attachments;
+    private final com.ideate.search.WebSearchService webSearch;
+    private final com.ideate.harness.HarnessService harness;
     private final ConversationGraphHydrator hydrator = new ConversationGraphHydrator();
     private final Executor turnPool = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "ideate-turn");
@@ -84,7 +86,8 @@ public class TurnOrchestrator {
                             UsageService usage, JobService jobs, OpenAiCompatibleChatClient chatClient,
                             IdeateProperties properties, JdbcTemplate jdbc, ObjectMapper mapper,
                             EmbedService embedService, ConversationCacheService cacheService,
-                            AttachmentService attachments) {
+                            AttachmentService attachments, com.ideate.search.WebSearchService webSearch,
+                            com.ideate.harness.HarnessService harness) {
         this.workspaces = workspaces;
         this.transcript = transcript;
         this.graph = graph;
@@ -100,6 +103,8 @@ public class TurnOrchestrator {
         this.embedService = embedService;
         this.cacheService = cacheService;
         this.attachments = attachments;
+        this.webSearch = webSearch;
+        this.harness = harness;
     }
 
     public TurnResult turn(String accountId, String workspaceId, TurnRequest request) {
@@ -115,7 +120,13 @@ public class TurnOrchestrator {
         String jobClass = classifier.classify(mode, content, request.jobClass());
         credits.require(accountId, jobClass);
 
-        var userMsg = transcript.append(workspaceId, branchId, "user", content, mode);
+        String talkRootId = request.talkRootId();
+        String parentId = request.parentMessageId();
+        if ((parentId == null || parentId.isBlank()) && request.tipMessageId() != null && !request.tipMessageId().isBlank()) {
+            parentId = request.tipMessageId();
+        }
+        var userMsg = transcript.append(workspaceId, branchId, "user", content, mode,
+                talkRootId, parentId, request.editedFromId());
         if (!attachmentIds.isEmpty()) {
             attachments.linkToMessage(workspaceId, attachmentIds, userMsg.id());
         }
@@ -128,10 +139,14 @@ public class TurnOrchestrator {
     private void finishTurn(String accountId, String workspaceId, String branchId, String mode, String jobClass,
                             TurnRequest request, String userMsgId, String jobId) {
         try {
+            String tipId = userMsgId;
             String projectState = assembler.assemble(workspaceId, branchId, request.content(),
-                    request.focusObjectIds(), request.attachmentIds(), mode);
-            ProviderTarget target = resolveProvider(accountId, workspaceId, jobClass);
-            ChatClient.ChatResult completion = completeWithRetry(target, projectState, true, request.attachmentIds(), workspaceId);
+                    request.focusObjectIds(), request.attachmentIds(), mode, tipId);
+            if (request.search()) {
+                projectState = projectState + "\n" + webSearch.searchForTurn(workspaceId, request.content());
+            }
+            ProviderTarget target = resolveProvider(accountId, workspaceId, jobClass, request.provider(), request.model());
+            ChatClient.ChatResult completion = completeWithRetry(target, projectState, !"prompt-builder".equals(mode) && !"operate".equals(mode) || "operate".equals(mode), request.attachmentIds(), workspaceId);
             usage.record(workspaceId, accountId, jobId, target.provider(), target.model(), jobClass,
                     completion.inputTokens(), completion.outputTokens(), 0);
             if (completion.error() != null) {
@@ -158,13 +173,30 @@ public class TurnOrchestrator {
             if (!ChatReplyCleaner.isUsable(assistantText)) {
                 assistantText = ChatReplyCleaner.fallback(request.content());
             }
-            var assistantMsg = transcript.append(workspaceId, branchId, "assistant", assistantText, mode);
+            var userMsg = transcript.get(userMsgId);
+            var assistantMsg = transcript.append(workspaceId, branchId, "assistant", assistantText, mode,
+                    userMsg == null ? null : userMsg.talkRootId(), userMsgId, null);
+            transcript.stampAssistant(assistantMsg.id(), target.provider(), target.model(),
+                    request.reasoningEffort(), jobClass, completion.inputTokens(), null,
+                    completion.reasoning(), request.search());
+            if (request.search()) {
+                webSearch.persistCitations(workspaceId, assistantMsg.id());
+            }
             String generatedBy = target.provider() + ":" + target.model();
             List<String> createdIds = new ArrayList<>();
-            createdIds.addAll(applyTools(workspaceId, completion.toolCalls(), userMsgId, assistantMsg.id(),
-                    generatedBy));
-            createdIds.addAll(hydrateGraph(workspaceId, createdIds, request.content(), assistantText,
-                    userMsgId, assistantMsg.id(), generatedBy, request.focusObjectIds()));
+            boolean holdWrites = request.compareGroupId() != null && !request.compareGroupId().isBlank()
+                    && !request.keepCompare();
+            if (!holdWrites && !"prompt-builder".equals(mode)) {
+                createdIds.addAll(applyTools(workspaceId, completion.toolCalls(), userMsgId, assistantMsg.id(),
+                        generatedBy));
+                createdIds.addAll(hydrateGraph(workspaceId, createdIds, request.content(), assistantText,
+                        userMsgId, assistantMsg.id(), generatedBy, request.focusObjectIds()));
+            }
+            if (request.compareGroupId() != null) {
+                transcript.setCompareGroup(userMsgId, request.compareGroupId());
+                transcript.setCompareGroup(assistantMsg.id(), request.compareGroupId());
+            }
+            transcript.setSummary(assistantMsg.id(), summarize(assistantText));
             jobs.markApplied(jobId, createdIds);
             credits.debit(accountId, workspaceId, jobId, jobClass);
             if ("NORMAL".equals(jobClass) || "DEEP".equals(jobClass)) {
@@ -467,6 +499,39 @@ public class TurnOrchestrator {
                                 null, userMsgId, assistantMsgId, null, null
                         ));
                     }
+                    case "refresh_brief" -> harness.refreshBrief(workspaceId, null, "researcher");
+                    case "archive_talk_path" -> {
+                        String messageId = textOrNull(args, "messageId");
+                        if (messageId != null) {
+                            transcript.archiveFrom(messageId);
+                        }
+                    }
+                    case "annotate_message" -> {
+                        String messageId = textOrNull(args, "messageId");
+                        if (messageId != null) {
+                            harness.annotate(workspaceId, messageId, args.path("kind").asText("note"),
+                                    args.path("body").asText(""), "model");
+                        }
+                    }
+                    case "capture" -> {
+                        var captured = harness.capture(workspaceId, null,
+                                args.path("type").asText("thought"),
+                                args.path("title").asText(""),
+                                args.path("body").asText(""),
+                                userMsgId, assistantMsgId);
+                        ids.add(captured.id());
+                    }
+                    case "export_path" -> harness.pathMarkdown(workspaceId, null, assistantMsgId);
+                    case "web_search" -> webSearch.searchForTurn(workspaceId, args.path("query").asText(""));
+                    case "talk_branch" -> {
+                        String parent = textOrNull(args, "parentMessageId");
+                        if (parent != null) {
+                            var node = transcript.get(parent);
+                            if (node != null) {
+                                transcript.setTip(node.talkRootId(), parent);
+                            }
+                        }
+                    }
                     case "attach_file" -> {
                         String attachmentId = textOrNull(args, "attachmentId");
                         IdeaObject targetObj = resolveByKey(workspaceId, args, "displayId", "objectId");
@@ -522,11 +587,8 @@ public class TurnOrchestrator {
 
     public JobService.JobRecord enqueueBatch(String accountId, String workspaceId, BatchRequest request) {
         credits.require(accountId, "BATCH");
-        var ws = workspaces.get(accountId, workspaceId);
-        var job = jobs.enqueue(workspaceId, accountId, "BATCH", request.mode(), request.agent(), request.focusObjectIds());
-        runGraphReview(workspaceId, job.id());
-        credits.debit(accountId, workspaceId, job.id(), "BATCH");
-        return jobs.get(workspaceId, job.id());
+        workspaces.get(accountId, workspaceId);
+        return jobs.enqueue(workspaceId, accountId, "BATCH", request.mode(), request.agent(), request.focusObjectIds());
     }
 
     public void runGraphReview(String workspaceId, String jobId) {
@@ -546,7 +608,17 @@ public class TurnOrchestrator {
         jobs.markApplied(jobId, ids);
     }
 
+    public ProviderTarget resolveTarget(String accountId, String workspaceId, String jobClass,
+                                        String requestedProvider, String requestedModel) {
+        return resolveProvider(accountId, workspaceId, jobClass, requestedProvider, requestedModel);
+    }
+
     private ProviderTarget resolveProvider(String accountId, String workspaceId, String jobClass) {
+        return resolveProvider(accountId, workspaceId, jobClass, null, null);
+    }
+
+    private ProviderTarget resolveProvider(String accountId, String workspaceId, String jobClass,
+                                           String requestedProvider, String requestedModel) {
         String provider = "ollama";
         String model = properties.getOllama().getModel();
         String base = properties.getOllama().getBaseUrl();
@@ -593,7 +665,33 @@ public class TurnOrchestrator {
                 model = properties.getOpenai().getModel();
             }
         }
+        if (hasText(requestedProvider)) {
+            provider = requestedProvider.trim();
+            if ("openai".equalsIgnoreCase(provider)) {
+                if (properties.getOpenai().getApiKey() == null || properties.getOpenai().getApiKey().isBlank()) {
+                    throw new org.springframework.web.server.ResponseStatusException(
+                            org.springframework.http.HttpStatus.BAD_REQUEST,
+                            "OpenAI is not configured on the server. Choose Ollama or add OPENAI_API_KEY.");
+                }
+                base = properties.getOpenai().getBaseUrl();
+                apiKey = properties.getOpenai().getApiKey();
+            } else {
+                base = properties.getOllama().getBaseUrl();
+                apiKey = "";
+            }
+        }
+        if (hasText(requestedModel)) {
+            model = requestedModel.trim();
+        }
         return new ProviderTarget(provider, model, base, apiKey);
+    }
+
+    private static String summarize(String text) {
+        if (text == null) {
+            return "";
+        }
+        String one = text.replace('\n', ' ').trim();
+        return one.length() <= 140 ? one : one.substring(0, 140);
     }
 
     private void insertProblem(String workspaceId, String kind, String message, List<String> objectIds) {
@@ -648,14 +746,22 @@ public class TurnOrchestrator {
     }
 
     public record TurnRequest(String content, String mode, String branchId, String jobClass, List<String> focusObjectIds,
-                             List<String> attachmentIds) {}
+                             List<String> attachmentIds, String talkRootId, String parentMessageId, String tipMessageId,
+                             String editedFromId, String provider, String model, String reasoningEffort,
+                             boolean search, String compareGroupId, boolean keepCompare) {
+        public TurnRequest(String content, String mode, String branchId, String jobClass, List<String> focusObjectIds,
+                           List<String> attachmentIds) {
+            this(content, mode, branchId, jobClass, focusObjectIds, attachmentIds,
+                    null, null, null, null, null, null, null, false, null, false);
+        }
+    }
 
     public record BatchRequest(String mode, String agent, List<String> focusObjectIds) {}
 
     public record TurnResult(String assistantMessageId, String assistantText, String jobClass, String jobId,
                              List<String> objectIds, String error, String userMessageId) {}
 
-    private record ProviderTarget(String provider, String model, String baseUrl, String apiKey) {}
+    public record ProviderTarget(String provider, String model, String baseUrl, String apiKey) {}
 
     private record SettingsRow(String provider, String model, String ollamaBaseUrl) {}
 }

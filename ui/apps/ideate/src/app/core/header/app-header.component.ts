@@ -40,6 +40,7 @@ import { ShellContextService } from '../shell/shell-context.service';
               <span class="search-hint">Ctrl+P</span>
             </div>
           }
+          <a class="profile-link" routerLink="/profile">Profile</a>
           <ideate-header-theme-menu />
         </div>
       </div>
@@ -89,6 +90,10 @@ import { ShellContextService } from '../shell/shell-context.service';
     }
     .ws-chip-close:hover { background: var(--surface-hover, #eee); color: var(--mt-text, var(--text-color)); }
     .header-right { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
+    .profile-link {
+      color: var(--mt-text); text-decoration: none; font-size: var(--mt-fs-sm); font-weight: 650;
+      min-height: 2.2rem; display: inline-flex; align-items: center; padding: 0 0.4rem;
+    }
     .search-wrap { position: relative; display: flex; align-items: center; }
     .search {
       width: 16.5rem; background: var(--mt-input-bg); border: 1px solid var(--mt-surface-border);

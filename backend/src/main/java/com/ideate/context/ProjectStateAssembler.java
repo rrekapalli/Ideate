@@ -39,10 +39,18 @@ public class ProjectStateAssembler {
 
     public String assemble(String workspaceId, String branchId, String utterance, List<String> focusIds,
                            List<String> turnAttachmentIds, String mode) {
+        return assemble(workspaceId, branchId, utterance, focusIds, turnAttachmentIds, mode, null);
+    }
+
+    public String assemble(String workspaceId, String branchId, String utterance, List<String> focusIds,
+                           List<String> turnAttachmentIds, String mode, String talkTipId) {
         StringBuilder sb = new StringBuilder();
         WorkspaceBits bits = loadWorkspace(workspaceId);
         sb.append("You are helping a ").append(bits.persona)
                 .append(" in the workspace \"").append(bits.name).append("\".\n");
+        if (bits.instructions() != null && !bits.instructions().isBlank()) {
+            sb.append("Workspace instructions:\n").append(bits.instructions().trim()).append('\n');
+        }
         if (mode != null && !mode.isBlank()) {
             sb.append("Current mode: ").append(mode.trim()).append(".\n");
         }
@@ -91,11 +99,17 @@ public class ProjectStateAssembler {
         }
         CardUserNote.appendOptedIn(sb, graph.nodes(), 12, 280);
 
+        if (bits.briefPinned()) {
+            String brief = currentBrief(workspaceId, branchId);
+            if (brief != null && !brief.isBlank()) {
+                sb.append("\nWorkspace brief (private, graph wins on conflict):\n").append(trim(brief, 800)).append('\n');
+            }
+        }
         String cache = currentCache(workspaceId, branchId);
         if (cache != null && !cache.isBlank()) {
             sb.append("\nEarlier thread (private):\n").append(trim(cache, 600)).append('\n');
         }
-        List<TranscriptService.TranscriptMessage> tail = transcriptService.list(workspaceId, branchId);
+        List<TranscriptService.TranscriptMessage> tail = transcriptService.assemblePath(workspaceId, branchId, talkTipId);
         int from = Math.max(0, tail.size() - 4);
         boolean wroteChat = false;
         for (int i = from; i < tail.size(); i++) {
@@ -115,6 +129,10 @@ public class ProjectStateAssembler {
                 wroteChat = true;
             }
             sb.append(msg.role()).append(": ").append(trim(content, 280)).append('\n');
+            String correction = correctionFor(msg.id());
+            if (correction != null && !correction.isBlank()) {
+                sb.append("correction: ").append(trim(correction, 200)).append('\n');
+            }
         }
 
         if (utterance != null && !utterance.isBlank()) {
@@ -146,9 +164,30 @@ public class ProjectStateAssembler {
 
     private WorkspaceBits loadWorkspace(String workspaceId) {
         return jdbc.queryForObject(
-                "SELECT name, persona FROM workspace WHERE id = ?",
-                (rs, i) -> new WorkspaceBits(rs.getString("name"), rs.getString("persona")),
+                "SELECT name, persona, instructions, brief_pinned FROM workspace WHERE id = ?",
+                (rs, i) -> new WorkspaceBits(
+                        rs.getString("name"),
+                        rs.getString("persona"),
+                        rs.getString("instructions"),
+                        rs.getBoolean("brief_pinned")),
                 workspaceId);
+    }
+
+    private String currentBrief(String workspaceId, String branchId) {
+        List<String> rows = jdbc.queryForList("""
+                SELECT body_markdown FROM workspace_brief
+                WHERE workspace_id = ? AND branch_id = ?
+                """, String.class, workspaceId, branchId);
+        return rows.isEmpty() ? null : rows.getFirst();
+    }
+
+    private String correctionFor(String messageId) {
+        List<String> rows = jdbc.queryForList("""
+                SELECT body FROM transcript_annotation
+                WHERE message_id = ? AND kind = 'correction'
+                ORDER BY created_at DESC LIMIT 1
+                """, String.class, messageId);
+        return rows.isEmpty() ? null : rows.getFirst();
     }
 
     private static String trim(String value, int max) {
@@ -158,5 +197,5 @@ public class ProjectStateAssembler {
         return value.length() <= max ? value : value.substring(0, max) + "…";
     }
 
-    private record WorkspaceBits(String name, String persona) {}
+    private record WorkspaceBits(String name, String persona, String instructions, boolean briefPinned) {}
 }

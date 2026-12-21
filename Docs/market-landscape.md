@@ -94,6 +94,8 @@ Conversation → New concept → Graph change → New question
 
 The conversation is an event. The graph is the system of record.
 
+Ideate now also covers the useful surface of [KnowTree](https://knowtree.chat/) (talk tree, map, compare) and Galileo (brief, capture, skills, watches, import) while keeping Ideate theming and the idea graph as the product.
+
 ## Working category description
 
 Not: AI research assistant  

@@ -56,5 +56,8 @@ ideate:
     base-url: ${OPENAI_BASE_URL:https://api.openai.com}
     api-key: ${OPENAI_API_KEY:}
     model: ${OPENAI_MODEL:gpt-4o-mini}
+  search:
+    api-url: ${SEARCH_API_URL:https://api.duckduckgo.com/}
+    api-key: ${SEARCH_API_KEY:}
   cors:
     origins: ${IDEATE_CORS_ORIGINS:http://localhost:4200,http://127.0.0.1:4200,https://ideate.tailce422e.ts.net}

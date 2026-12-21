@@ -86,7 +86,11 @@ public class OpenAiCompatibleChatClient implements ChatClient {
                 tools = parseMarkdownTools(text);
             }
             String visible = ChatReplyCleaner.visible(text);
-            return new ChatResult(visible, tools, inTok, outTok, request.model(), null);
+            String reasoning = message.path("reasoning").asText(null);
+            if (reasoning == null || reasoning.isBlank()) {
+                reasoning = message.path("reasoning_content").asText(null);
+            }
+            return new ChatResult(visible, tools, inTok, outTok, request.model(), null, reasoning);
         } catch (Exception ex) {
             log.warn("Chat completion failed: {}", ex.getMessage());
             return ChatResult.error(ex.getMessage());
@@ -145,7 +149,44 @@ public class OpenAiCompatibleChatClient implements ChatClient {
                                 "title", Map.of("type", "string"),
                                 "body", Map.of("type", "string")
                         ),
-                        "required", List.of("evaluationDisplayId")))
+                        "required", List.of("evaluationDisplayId"))),
+                fn("attach_file", Map.of(
+                        "type", "object",
+                        "properties", Map.of(
+                                "attachmentId", Map.of("type", "string"),
+                                "displayId", Map.of("type", "string")
+                        ),
+                        "required", List.of("attachmentId", "displayId"))),
+                fn("refresh_brief", Map.of("type", "object", "properties", Map.of())),
+                fn("archive_talk_path", Map.of(
+                        "type", "object",
+                        "properties", Map.of("messageId", Map.of("type", "string")),
+                        "required", List.of("messageId"))),
+                fn("annotate_message", Map.of(
+                        "type", "object",
+                        "properties", Map.of(
+                                "messageId", Map.of("type", "string"),
+                                "kind", Map.of("type", "string"),
+                                "body", Map.of("type", "string")
+                        ),
+                        "required", List.of("messageId", "kind"))),
+                fn("capture", Map.of(
+                        "type", "object",
+                        "properties", Map.of(
+                                "type", Map.of("type", "string"),
+                                "title", Map.of("type", "string"),
+                                "body", Map.of("type", "string")
+                        ),
+                        "required", List.of("body"))),
+                fn("export_path", Map.of("type", "object", "properties", Map.of())),
+                fn("web_search", Map.of(
+                        "type", "object",
+                        "properties", Map.of("query", Map.of("type", "string")),
+                        "required", List.of("query"))),
+                fn("talk_branch", Map.of(
+                        "type", "object",
+                        "properties", Map.of("parentMessageId", Map.of("type", "string")),
+                        "required", List.of("parentMessageId")))
         );
     }
 

@@ -109,6 +109,87 @@ export interface TranscriptMessage {
   content: string;
   mode?: string;
   createdAt: string;
+  parentId?: string | null;
+  talkRootId?: string | null;
+  siblingOrder?: number;
+  pathStatus?: string;
+  editedFromId?: string | null;
+  provider?: string | null;
+  modelId?: string | null;
+  reasoningEffort?: string | null;
+  jobClass?: string | null;
+  contextTokensIn?: number | null;
+  contextWindow?: number | null;
+  reasoningText?: string | null;
+  searchUsed?: boolean;
+  talkSummary?: string | null;
+  compareGroupId?: string | null;
+  joinParentIds?: string[];
+}
+
+export interface TalkRoot {
+  id: string;
+  workspaceId: string;
+  branchId: string;
+  title: string;
+  kind: string;
+  activeTipId?: string | null;
+  createdAt: string;
+}
+
+export interface TranscriptCitation {
+  id: string;
+  messageId: string;
+  url?: string | null;
+  title: string;
+  snippet?: string | null;
+  retrievedAt: string;
+}
+
+export interface TranscriptAnnotation {
+  id: string;
+  messageId: string;
+  kind: string;
+  body: string;
+  createdBy?: string | null;
+  createdAt: string;
+}
+
+export interface WorkspaceBrief {
+  id: string;
+  workspaceId: string;
+  branchId: string;
+  version: number;
+  bodyMarkdown: string;
+  userOverridesJson: string;
+  status: string;
+  updatedAt: string;
+}
+
+export interface WorkspaceSkill {
+  id: string;
+  name: string;
+  body: string;
+  enabled: boolean;
+}
+
+export interface WorkspaceWatch {
+  id: string;
+  kind: string;
+  target?: string | null;
+  intervalMinutes: number;
+  enabled: boolean;
+}
+
+export interface WorkspaceCluster {
+  id: string;
+  name: string;
+}
+
+export interface CompareStart {
+  compareGroupId: string;
+  userMessageId: string;
+  jobIds: string[];
 }
 
 export interface Attachment {
@@ -381,4 +462,4 @@ export function personaIcon(persona: string | null | undefined): string {
 
 export const PERSONAS: Persona[] = ['student', 'researcher', 'inventor', 'analyst', 'explorer'];
 
-export const MODES = ['explore', 'learn', 'challenge', 'research', 'create', 'review', 'explain', 'debate', 'practice'] as const;
+export const MODES = ['explore', 'learn', 'challenge', 'research', 'create', 'review', 'explain', 'debate', 'practice', 'operate', 'prompt-builder'] as const;

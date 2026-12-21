@@ -55,6 +55,7 @@ Refinement list. Do not block inception on answers. Do not write application cod
 
 - **No seeded projects** in the product. First use is an **empty workspace**. Satellite / projector / Purana stay design-docs only. Closed.
 - **Pre-materialize as much as possible** from conversation; persist the **whole transcript**. Graph updates as talk evolves; user can edit the graph at the same time (tag, attach, branch, add nodes). Closed.
+- KnowTree + Galileo superset is adopted: relational talk tree, compare Keep, brief pin, Profile frosted glass. Sharing/MCP stay gated until auth is on. Closed for this pass.
 - Glow concept sheet: not shipped in-app. Closed with empty-workspace decision.
 
 ## Next refinement sessions

@@ -590,6 +590,8 @@ Conversation (persisted in full)
 
 The graph is the system of record for *ideas*. The transcript is the system of record for *what was said*. Both are first-class. Every AI-born card version **links both sides of the turn** ([Chat references](#chat-references)).
 
+The transcript is a **talk tree** on each idea-graph branch. Messages have `parent_id`, `talk_root_id`, `sibling_order`, and `path_status`. Assemble walks the active path only. Forks stay inside one idea-graph branch. Overlay talk roots stay separate from Mainstream. Struck messages stay in the audit trail and leave the prompt. Cards still store `source_user_message_id` and `source_assistant_message_id`. No new idea-card types were added for talk, brief, or compare.
+
 The user and the AI can update the graph **simultaneously**: tagging, attaching literature, creating an Overlay or Mainstream-related branch from a card, minting another node if the content warrants it. Conflicts: last explicit user override wins; AI generation of the same turn can be undone as a batch.
 
 The shipped product has **no seeded graphs**. The user starts from an empty workspace and builds objects from conversation.

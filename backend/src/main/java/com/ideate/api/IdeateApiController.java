@@ -324,9 +324,12 @@ public class IdeateApiController {
 
     @GetMapping("/workspaces/{id}/transcript")
     public List<TranscriptService.TranscriptMessage> transcript(@PathVariable String id,
-                                                                @RequestParam(required = false) String branchId) {
+                                                                @RequestParam(required = false) String branchId,
+                                                                @RequestParam(required = false) String talkRootId,
+                                                                @RequestParam(required = false) String tipId,
+                                                                @RequestParam(required = false, defaultValue = "false") boolean includeArchived) {
         workspaces.get(currentUser.get().accountId(), id);
-        return transcript.list(id, branchId);
+        return transcript.list(id, branchId, talkRootId, tipId, includeArchived);
     }
 
     @PostMapping("/workspaces/{id}/turns")
@@ -334,7 +337,9 @@ public class IdeateApiController {
         workspaces.get(currentUser.get().accountId(), id);
         return turns.turn(currentUser.get().accountId(), id, new TurnOrchestrator.TurnRequest(
                 body.content(), body.mode(), body.branchId(), body.jobClass(), body.focusObjectIds(),
-                body.attachmentIds()
+                body.attachmentIds(), body.talkRootId(), body.parentMessageId(), body.tipMessageId(),
+                body.editedFromId(), body.provider(), body.model(), body.reasoningEffort(),
+                Boolean.TRUE.equals(body.search()), body.compareGroupId(), Boolean.TRUE.equals(body.keepCompare())
         ));
     }
 

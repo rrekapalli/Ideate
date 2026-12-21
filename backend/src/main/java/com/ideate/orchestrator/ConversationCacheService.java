@@ -49,7 +49,7 @@ public class ConversationCacheService {
             var job = jobs.enqueue(workspaceId, accountId, "SIMPLE", "explore", "cache", List.of());
             jobs.markRunning(job.id());
             String previous = assembler.currentCache(workspaceId, branchId);
-            var tail = transcript.list(workspaceId, branchId);
+            var tail = transcript.assemblePath(workspaceId, branchId, throughTurnId);
             StringBuilder turns = new StringBuilder();
             for (var msg : tail) {
                 turns.append(msg.role()).append(": ").append(msg.content()).append('\n');
@@ -75,9 +75,9 @@ public class ConversationCacheService {
                     WHERE workspace_id = ? AND branch_id = ? AND status = 'current'
                     """, workspaceId, branchId);
             jdbc.update("""
-                    INSERT INTO conversation_cache (id, workspace_id, branch_id, summary_text, covers_through_turn_id, generated_by, status)
-                    VALUES (gen_random_uuid()::text, ?, ?, ?, ?, ?, 'current')
-                    """, workspaceId, branchId, result.text(), throughTurnId, "ollama:" + properties.getOllama().getModel());
+                    INSERT INTO conversation_cache (id, workspace_id, branch_id, summary_text, covers_through_turn_id, generated_by, status, talk_tip_id)
+                    VALUES (gen_random_uuid()::text, ?, ?, ?, ?, ?, 'current', ?)
+                    """, workspaceId, branchId, result.text(), throughTurnId, "ollama:" + properties.getOllama().getModel(), throughTurnId);
             usage.record(workspaceId, accountId, job.id(), "ollama", properties.getOllama().getModel(), "SIMPLE",
                     result.inputTokens(), result.outputTokens(), 0);
             jobs.markApplied(job.id(), List.of());

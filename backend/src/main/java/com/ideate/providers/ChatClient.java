@@ -33,9 +33,14 @@ public interface ChatClient {
         }
     }
 
-    record ChatResult(String text, List<ToolCall> toolCalls, int inputTokens, int outputTokens, String model, String error) {
+    record ChatResult(String text, List<ToolCall> toolCalls, int inputTokens, int outputTokens, String model, String error,
+                      String reasoning) {
+        public ChatResult(String text, List<ToolCall> toolCalls, int inputTokens, int outputTokens, String model, String error) {
+            this(text, toolCalls, inputTokens, outputTokens, model, error, null);
+        }
+
         public static ChatResult error(String message) {
-            return new ChatResult("", List.of(), 0, 0, null, message);
+            return new ChatResult("", List.of(), 0, 0, null, message, null);
         }
     }
 

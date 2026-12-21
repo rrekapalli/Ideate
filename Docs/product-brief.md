@@ -16,7 +16,7 @@ Every tool stores information differently. Nothing understands how ideas connect
 
 **Ideate** is a multi-tenant Angular SaaS workspace where a person (or team) grows an **idea graph**.
 
-The user can think in natural language. The system extracts and maintains first-class objects, relationships, confidence, provenance, and versions. AI collaborates over that graph instead of answering in a disposable chat.
+The user can think in natural language. The system extracts and maintains first-class objects, relationships, confidence, provenance, and versions. AI collaborates over that graph instead of answering in a disposable chat. Talk can fork, compare, and archive. A workspace brief is generated from cards. The graph remains the page.
 
 ## Users and personas
 
