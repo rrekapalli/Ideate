@@ -57,6 +57,7 @@
               (pick)="openTalkNode($event)"
               (pickRoot)="pickTalkRoot($event)"
               (newRoot)="newTalkRoot()"
+              (reorder)="reorderTalk($event)"
             />
           }
           @case ('reports') {
@@ -111,9 +112,9 @@
           <button type="button" class="x" (click)="closeTab(i)">×</button>
         }
       }
-      <button type="button" class="tab" (click)="openCenter('talk')">Talk</button>
-      <button type="button" class="tab" (click)="openCenter('brief')">Brief</button>
-      <button type="button" class="tab" (click)="openCenter('compare')">Compare</button>
+      <button type="button" class="tab" [class.active]="currentTab()?.kind === 'talk'" (click)="openCenter('talk')">Talk</button>
+      <button type="button" class="tab" [class.active]="currentTab()?.kind === 'brief'" (click)="openCenter('brief')">Brief</button>
+      <button type="button" class="tab" [class.active]="currentTab()?.kind === 'compare'" (click)="openCenter('compare')">Compare</button>
     </nav>
     <div class="editor">
       @if (currentTab(); as tab) {
@@ -217,6 +218,7 @@
         } @else if (tab.kind === 'compare') {
           <ideate-compare-page
             [columns]="compareColumns()"
+            [estimate]="compareEstimate()"
             (keep)="keepCompare($event)"
             (continueFrom)="openTalkNode($event)"
           />
@@ -296,7 +298,12 @@
                     <button type="button" class="linkish" (click)="openById(oid)">{{ displayOf(oid) }}</button>
                   }
                   <button type="button" class="linkish" (click)="dismissProblem(p.id)">Dismiss</button>
+                  @if (p.kind === 'talk-archive') {
+                    <button type="button" class="linkish" (click)="confirmArchive(p.id)">Archive path</button>
+                  }
                 </div>
+              } @empty {
+                <div class="row muted">No open problems.</div>
               }
             }
             @default {
@@ -338,14 +345,34 @@
                     <option [value]="root.id">{{ root.title }}</option>
                   }
                 </select>
-                <span>{{ pathCrumb() }}</span>
+                <span class="path-crumb">
+                  @for (step of visibleChat(); track step.id) {
+                    <button type="button" class="linkish" (click)="openTalkNode(step)">{{ step.role === 'user' ? 'You' : 'Ideate' }}</button>
+                  }
+                </span>
                 <button type="button" class="linkish" (click)="openCenter('talk')">Map</button>
                 <button type="button" class="linkish" (click)="openCenter('brief')">Brief</button>
+                <select [(ngModel)]="captureType" aria-label="Capture type">
+                  <option value="thought">Thought</option>
+                  <option value="question">Question</option>
+                  <option value="concept">Concept</option>
+                  <option value="hypothesis">Hypothesis</option>
+                  <option value="evidence">Evidence</option>
+                </select>
                 <button type="button" class="linkish" (click)="captureSelection()">Capture</button>
               </div>
               @if (talkParentId()) {
                 <p class="branched">Branched from an earlier turn. The next send continues this fork.</p>
               }
+              @if (reviseId) {
+                <div class="revise-box">
+                  <textarea [(ngModel)]="reviseDraft" rows="3" aria-label="Revise this turn"></textarea>
+                  <button type="button" (click)="saveRevision()">Save revision</button>
+                </div>
+              }
+              <label class="note-box">Note or correction
+                <input [(ngModel)]="noteDraft" aria-label="Note or correction text" />
+              </label>
               @if (visibleChat().length === 0 && !waitingForReply()) {
                 <p class="chat-empty">Start a conversation. It stays with this workspace.</p>
               }
@@ -385,7 +412,15 @@
                     <button type="button" (click)="annotateMsg(m, 'strike'); $event.stopPropagation()">Strike</button>
                     <button type="button" (click)="annotateMsg(m, 'pin'); $event.stopPropagation()">Pin</button>
                     <button type="button" (click)="annotateMsg(m, 'highlight'); $event.stopPropagation()">Highlight</button>
+                    <button type="button" (click)="annotateMsg(m, 'note'); $event.stopPropagation()">Note</button>
+                    <button type="button" (click)="annotateMsg(m, 'correction'); $event.stopPropagation()">Correct</button>
                   </div>
+                  @if (m.editedFromId) {
+                    <span class="chip">Revision</span>
+                  }
+                  @if (m.role === 'assistant' && m.contextTokensIn && m.contextWindow) {
+                    <span class="chip">{{ m.contextTokensIn }} / {{ m.contextWindow }}</span>
+                  }
                   @if (annotationFor(m.id).length) {
                     <div class="ann-marks">
                       @for (a of annotationFor(m.id); track a.id) {
@@ -496,7 +531,8 @@
               <option value="medium">Medium</option>
               <option value="high">High</option>
             </select>
-            <input [(ngModel)]="compareModels" aria-label="Compare models" placeholder="model-a, model-b" />
+            <input [(ngModel)]="compareModelA" aria-label="Compare model A" placeholder="Model A" />
+            <input [(ngModel)]="compareModelB" aria-label="Compare model B" placeholder="Model B" />
           </div>
           @if (pendingFiles().length) {
             <ul class="pending-files">
@@ -508,7 +544,8 @@
               }
             </ul>
           }
-          <textarea [(ngModel)]="draft" [rows]="composerRows" [placeholder]="composerPlaceholder(workspace()?.persona)" (keydown.control.enter)="send()"></textarea>
+          <textarea [(ngModel)]="draft" [rows]="composerRows" [placeholder]="talkParentId() ? 'Continue from this turn' : composerPlaceholder(workspace()?.persona)" (keydown.control.enter)="send()"></textarea>
+          <p class="muted">Credit estimate: 1 NORMAL turn{{ searchOn ? ' + search' : '' }}.</p>
           <div class="composer-actions">
             <input #chatFiles type="file" hidden multiple [attr.accept]="acceptFiles" (change)="pickChatFiles($event)" />
             <mt-button variant="icon" icon="attach_file" ariaLabel="Attach files" (clicked)="chatFiles.click()" />

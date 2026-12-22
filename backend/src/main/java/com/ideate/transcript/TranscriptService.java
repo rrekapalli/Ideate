@@ -9,7 +9,9 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Service
@@ -165,14 +167,48 @@ public class TranscriptService {
     }
 
     public List<TranscriptMessage> assemblePath(String workspaceId, String branchId, String tipId) {
-        List<TranscriptMessage> path;
-        if (tipId != null && !tipId.isBlank()) {
-            path = pathTo(tipId, false);
+        List<TranscriptMessage> all;
+        String tip = tipId;
+        if (tip != null && !tip.isBlank()) {
+            TranscriptMessage node = get(tip);
+            if (node == null) {
+                return List.of();
+            }
+            all = tree(node.workspaceId(), node.branchId(), node.talkRootId(), true);
         } else {
-            path = list(workspaceId, branchId, null, null, false);
+            all = tree(workspaceId, branchId, null, true);
+            if (!all.isEmpty()) {
+                TalkRoot root = getRoot(all.getFirst().talkRootId());
+                tip = root == null ? all.getLast().id() : root.activeTipId();
+                if (tip == null || tip.isBlank()) {
+                    tip = all.getLast().id();
+                }
+            }
+        }
+        if (tip == null || tip.isBlank() || all.isEmpty()) {
+            return List.of();
         }
         Set<String> struck = struckIds(workspaceId);
-        return path.stream().filter(m -> !struck.contains(m.id())).toList();
+        Map<String, TranscriptMessage> byMessage = new LinkedHashMap<>();
+        List<TalkPath.Node> nodes = new ArrayList<>();
+        for (TranscriptMessage message : all) {
+            byMessage.put(message.id(), message);
+            nodes.add(new TalkPath.Node(message.id(), message.parentId(), message.role(), message.content(),
+                    message.pathStatus(), struck.contains(message.id())));
+        }
+        List<TranscriptMessage> path = new ArrayList<>();
+        for (TalkPath.Node node : TalkPath.assemblePath(TalkPath.index(nodes), tip)) {
+            TranscriptMessage message = byMessage.get(node.id());
+            if (message != null) {
+                path.add(message);
+            }
+        }
+        return path;
+    }
+
+    public void setJoinParents(String messageId, List<String> parentIds) {
+        jdbc.update("UPDATE transcript_message SET join_parent_ids = ? WHERE id = ?",
+                parentIds == null ? new String[0] : parentIds.toArray(String[]::new), messageId);
     }
 
     public TranscriptMessage get(String messageId) {

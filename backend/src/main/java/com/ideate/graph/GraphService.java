@@ -106,6 +106,7 @@ public class GraphService {
         recordEvent(workspaceId, id, "object.created", Map.of("displayId", displayId, "type", req.type()));
         IdeaObject created = getObject(workspaceId, id);
         age.upsertVertex(created.id(), created.type(), workspaceId, created.displayId(), created.title());
+        markBriefStale(workspaceId, created.branchId());
         return created;
     }
 
@@ -180,6 +181,7 @@ public class GraphService {
         }
         IdeaObject updated = getObject(workspaceId, objectId);
         age.upsertVertex(updated.id(), updated.type(), workspaceId, updated.displayId(), updated.title());
+        markBriefStale(workspaceId, updated.branchId());
         return updated;
     }
 
@@ -191,6 +193,7 @@ public class GraphService {
                 objectId, objectId);
         recordEvent(workspaceId, objectId, "object.deleted", Map.of());
         age.deleteVertex(objectId);
+        markBriefStale(workspaceId, null);
     }
 
     public int undoDelete(String workspaceId, String objectId) {
@@ -227,9 +230,11 @@ public class GraphService {
             }
         }
         String branch = resolveBranch(workspaceId, req.branchId());
-        return createEdgeInternal(workspaceId, branch, req.type(), req.fromObjectId(), req.toObjectId(),
+        IdeaEdge edge = createEdgeInternal(workspaceId, branch, req.type(), req.fromObjectId(), req.toObjectId(),
                 req.why(), req.sourceUserMessageId(), req.sourceAssistantMessageId(),
                 req.sourceWorkspaceId(), req.sourceObjectId());
+        markBriefStale(workspaceId, branch);
+        return edge;
     }
 
     public void deleteEdge(String workspaceId, String edgeId) {
@@ -974,6 +979,15 @@ public class GraphService {
             String sourceAssistantMessageId,
             Instant createdAt
     ) {}
+
+    private void markBriefStale(String workspaceId, String branchId) {
+        if (branchId == null || branchId.isBlank()) {
+            jdbc.update("UPDATE workspace_brief SET status = 'stale' WHERE workspace_id = ?", workspaceId);
+            return;
+        }
+        jdbc.update("UPDATE workspace_brief SET status = 'stale' WHERE workspace_id = ? AND branch_id = ?",
+                workspaceId, branchId);
+    }
 
     public record SimilarObject(
             String id,

@@ -215,7 +215,12 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   provider = 'ollama';
   modelId = '';
   effort = 'medium';
-  compareModels = 'llama3.2,gpt-4o-mini';
+  compareModelA = 'llama3.2';
+  compareModelB = 'gpt-4o-mini';
+  captureType = 'thought';
+  reviseId: string | null = null;
+  reviseDraft = '';
+  noteDraft = '';
   composerRows = 2;
   commandQuery = '';
   searchType = '';
@@ -342,13 +347,27 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
       ev.preventDefault();
       this.commandOpen.set(false);
     }
-    if (this.currentTab()?.kind === 'talk' && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp' || ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
+    if (this.currentTab()?.kind === 'talk' && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp' || ev.key === 'ArrowLeft' || ev.key === 'ArrowRight' || ev.key === 'Enter')) {
       const tree = this.talkTree();
       if (!tree.length) return;
-      const idx = Math.max(0, tree.findIndex((m) => m.id === this.talkTipId()));
-      const next = ev.key === 'ArrowUp' || ev.key === 'ArrowLeft' ? Math.max(0, idx - 1) : Math.min(tree.length - 1, idx + 1);
+      const current = tree.find((m) => m.id === this.talkTipId()) ?? tree[0];
+      let next = current;
+      if (ev.key === 'ArrowUp') {
+        next = tree.find((m) => m.id === current.parentId) ?? current;
+      } else if (ev.key === 'ArrowDown') {
+        next = tree.find((m) => m.parentId === current.id) ?? current;
+      } else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
+        const siblings = tree.filter((m) => m.parentId === current.parentId);
+        const idx = Math.max(0, siblings.findIndex((m) => m.id === current.id));
+        const delta = ev.key === 'ArrowLeft' ? -1 : 1;
+        next = siblings[Math.max(0, Math.min(siblings.length - 1, idx + delta))] ?? current;
+      }
       ev.preventDefault();
-      this.openTalkNode(tree[next]);
+      this.openTalkNode(next);
+      if (ev.key === 'Enter') {
+        this.rightTab.set('chat');
+        this.rightOpen.set(true);
+      }
     }
   }
 
@@ -2079,7 +2098,10 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
         .subscribe((tree) => this.talkTree.set(tree));
     });
     this.api.annotations(this.workspaceId).subscribe((a) => this.annotations.set(a));
-    this.api.brief(this.workspaceId, branchId).subscribe((b) => this.brief.set(b));
+    this.api.brief(this.workspaceId, branchId).subscribe((b) => {
+      this.brief.set(b?.id ? b : null);
+      this.briefPinned.set(!!b?.pinned);
+    });
   }
 
   openCenter(kind: 'talk' | 'brief' | 'compare') {
@@ -2214,13 +2236,22 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   }
 
   reviseFrom(m: TranscriptMessage) {
-    const next = prompt('Revise this turn', m.content);
-    if (next == null) return;
-    this.api.reviseTalk(this.workspaceId, m.id, next).subscribe((saved) => {
+    this.reviseId = m.id;
+    this.reviseDraft = m.content;
+  }
+
+  saveRevision() {
+    if (!this.reviseId || !this.reviseDraft.trim()) return;
+    this.api.reviseTalk(this.workspaceId, this.reviseId, this.reviseDraft.trim()).subscribe((saved) => {
+      this.reviseId = null;
       this.talkParentId.set(saved.id);
       this.talkTipId.set(saved.id);
       this.refreshTalk();
     });
+  }
+
+  reorderTalk(ev: { message: TranscriptMessage; siblingOrder: number }) {
+    this.api.reorderTalk(this.workspaceId, ev.message.id, ev.siblingOrder).subscribe(() => this.refreshTalk());
   }
 
   archiveMsg(m: TranscriptMessage) {
@@ -2256,6 +2287,11 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
       if (s.provider) this.provider = s.provider;
       if (s.model) this.modelId = s.model;
     });
+    try {
+      this.effort = localStorage.getItem('ideate.defaultEffort') || this.effort;
+    } catch {
+      /* ignore */
+    }
     this.api.workspaceAiSettings(this.workspaceId).subscribe((s) => {
       if (s['provider']) this.provider = s['provider'];
       if (s['model']) this.modelId = s['model'];
@@ -2278,11 +2314,19 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   }
 
   annotateMsg(m: TranscriptMessage, kind: string) {
-    const body = kind === 'note' || kind === 'correction' ? (prompt(kind) ?? '') : '';
-    this.api.annotate(this.workspaceId, { messageId: m.id, kind, body }).subscribe(() => this.refreshTalk());
+    const body = kind === 'note' || kind === 'correction' ? this.noteDraft.trim() : '';
+    if ((kind === 'note' || kind === 'correction') && !body) {
+      this.noteDraft = '';
+      this.inspectTurn.set(m);
+      return;
+    }
+    this.api.annotate(this.workspaceId, { messageId: m.id, kind, body }).subscribe(() => {
+      this.noteDraft = '';
+      this.refreshTalk();
+    });
   }
 
-  captureSelection(type = 'thought') {
+  captureSelection(type = this.captureType) {
     const text = window.getSelection()?.toString().trim();
     if (!text) return;
     this.api.capture(this.workspaceId, { type, body: text, title: text.slice(0, 80) }).subscribe(() => this.reloadAll());
@@ -2291,7 +2335,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   startCompare() {
     const content = this.draft.trim();
     if (!content) return;
-    const models = this.compareModels.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 3)
+    const models = [this.compareModelA, this.compareModelB].map((s) => s.trim()).filter(Boolean)
       .map((model) => ({ provider: model.includes('gpt') ? 'openai' : 'ollama', model, effort: this.effort }));
     if (models.length < 2) return;
     const estimate = models.length + ' NORMAL turns';
@@ -2340,7 +2384,10 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   }
 
   refreshBrief() {
-    this.api.refreshBrief(this.workspaceId, this.activeBranchId() ?? undefined).subscribe((b) => this.brief.set(b));
+    this.api.refreshBrief(this.workspaceId, this.activeBranchId() ?? undefined).subscribe((b) => {
+      this.brief.set(b);
+      this.briefPinned.set(!!b?.pinned);
+    });
   }
 
   pinBrief(pinned: boolean) {
@@ -2365,6 +2412,15 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
 
   dismissProblem(id: string) {
     this.api.dismissProblem(this.workspaceId, id).subscribe(() => this.reloadAll());
+  }
+
+  confirmArchive(id: string) {
+    this.api.confirmArchive(this.workspaceId, id).subscribe(() => this.reloadAll());
+  }
+
+  compareEstimate(): string {
+    const n = [this.compareModelA, this.compareModelB].filter((s) => s.trim()).length;
+    return n + ' NORMAL turns';
   }
 
   filteredCommands(): { id: string; label: string }[] {

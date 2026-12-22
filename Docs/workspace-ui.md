@@ -9,7 +9,7 @@ Visual chrome follows the **MoneyTree** workstation: `--mt-*` tokens, appearance
 Home is **continue or start**, not a usage dashboard.
 
 - Continue: recent workspaces and any that need attention.
-- Clusters: named folders on Home. Click a folder to filter the table. Assign a workspace to a folder from the table row.
+- Clusters: named folders on Home. Click a folder to filter the table. Assign a workspace to a folder from the table row. Rename or delete a folder from Home. Import chat asks for a persona, lets you confirm each proposed talk, and can split selected talks into separate workspaces.
 - All workspaces: a compact table (name, persona, status, objects). Token counts stay on Settings → Usage and in the footer.
 - Start: a question plus a **required persona**. Nothing is pre-selected. The workspace is named from the question, then Chat runs the first Explore turn. Home can also start with **Prompt Builder**; that turn writes no cards and the built prompt lands unsent in the composer.
 
@@ -48,7 +48,7 @@ Left and right are **collapsible drawers** (not undocked windows). Each drawer i
 | Secondary sidebar | **Right drawer** — Chat (and Insights / Inspector / Outline). |
 | Title bar search | **Global Search**, top right — not a left-nav item. |
 
-The page is the graph. Chat is an input method (Explore), persisted in full as a talk tree. Talk, Brief, and Compare are extra center tabs. Agents stay off the top-level nav. Talk branch, revise, and archive write Timeline events. Compare asks for a credit estimate before it starts. Workspace Settings holds AI, instructions, skills, watches, and compare policy.
+The page is the graph. Chat is an input method (Explore), persisted in full as a talk tree. Talk, Brief, and Compare are extra center tabs. Agents stay off the top-level nav. Talk branch, revise, and archive write Timeline events. Compare asks for a credit estimate before it starts. Workspace Settings holds AI, instructions, skills, watches, and compare policy. Skills and watches can be enabled, disabled, or deleted. Chat capture uses an existing card type. Note and correction annotations keep the original wording.
 
 ## Profile, theming, and polish
 

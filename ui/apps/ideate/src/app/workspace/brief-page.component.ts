@@ -51,7 +51,7 @@ import { MdViewComponent } from '../shared/md-view.component';
     .stale { margin: 0 1.2rem 0.6rem; padding: 0.45rem 0.6rem; border: 1px solid var(--mt-primary); color: var(--mt-text); }
     .layout { display: grid; grid-template-columns: 12rem 1fr; gap: 1rem; padding: 0 1.2rem 1.2rem; min-height: 0; overflow: auto; }
     nav { display: flex; flex-direction: column; gap: 0.25rem; }
-    nav button { text-align: left; border: 0; background: transparent; color: var(--mt-text-muted); cursor: pointer; min-height: 2rem; }
+    nav button { text-align: left; border: 0; background: transparent; color: var(--mt-text-muted); cursor: pointer; min-height: 2.75rem; }
     article { max-width: 68ch; }
     .empty { padding: 1.2rem; }
   `,

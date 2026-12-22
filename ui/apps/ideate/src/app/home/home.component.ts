@@ -43,7 +43,10 @@ import { RouterLink } from '@angular/router';
               <button type="button" class="chip" [class.on]="clusterFilter() === 'all'" (click)="clusterFilter.set('all')">All folders</button>
               @for (c of clusters(); track c.id) {
                 <button type="button" class="chip" [class.on]="clusterFilter() === c.id" (click)="clusterFilter.set(c.id)">{{ c.name }}</button>
+                <button type="button" class="chip" (click)="renameCluster(c)">Rename</button>
+                <button type="button" class="chip" (click)="removeCluster(c.id)">Delete</button>
               }
+              <input [(ngModel)]="clusterName" aria-label="New folder name" placeholder="Folder name" />
               <button type="button" class="chip" (click)="addCluster()">New folder</button>
             </div>
           </section>
@@ -335,6 +338,7 @@ export class HomeComponent {
   readonly busy = signal(false);
   readonly importOpen = signal(false);
   readonly clusters = signal<{ id: string; name: string }[]>([]);
+  clusterName = '';
   draft = '';
   persona: Persona | '' = '';
   readonly columns = [
@@ -478,9 +482,28 @@ export class HomeComponent {
   }
 
   addCluster(): void {
-    const name = prompt('Folder name');
-    if (!name?.trim()) return;
-    this.api.saveCluster(name.trim()).subscribe(() => this.api.clusters().subscribe((c) => this.clusters.set(c)));
+    const name = this.clusterName.trim();
+    if (!name) return;
+    this.api.saveCluster(name).subscribe(() => {
+      this.clusterName = '';
+      this.api.clusters().subscribe((c) => this.clusters.set(c));
+    });
+  }
+
+  renameCluster(cluster: { id: string; name: string }): void {
+    const name = this.clusterName.trim() || cluster.name;
+    if (!name || name === cluster.name) return;
+    this.api.renameCluster(cluster.id, name).subscribe(() => {
+      this.clusterName = '';
+      this.api.clusters().subscribe((c) => this.clusters.set(c));
+    });
+  }
+
+  removeCluster(clusterId: string): void {
+    this.api.deleteCluster(clusterId).subscribe(() => {
+      if (this.clusterFilter() === clusterId) this.clusterFilter.set('all');
+      this.reload();
+    });
   }
 
   clusterOf(id: unknown): string {

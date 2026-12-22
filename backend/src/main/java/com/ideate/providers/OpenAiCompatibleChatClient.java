@@ -54,7 +54,12 @@ public class OpenAiCompatibleChatClient implements ChatClient {
                 body.put("tools", toolSchema());
                 body.put("tool_choice", "auto");
             }
-            body.put("think", false);
+            String effort = request.reasoningEffort() == null ? "" : request.reasoningEffort().toLowerCase();
+            boolean think = "medium".equals(effort) || "high".equals(effort);
+            body.put("think", think);
+            if (!effort.isBlank()) {
+                body.put("reasoning_effort", effort);
+            }
 
             var spec = rest.post().uri(url).contentType(MediaType.APPLICATION_JSON)
                     .accept(MediaType.APPLICATION_JSON, MediaType.APPLICATION_OCTET_STREAM, MediaType.ALL);

@@ -20,6 +20,9 @@ public class JobClassifier {
                 || text.contains("feasibility of the whole")) {
             return "DEEP";
         }
+        if ("operate".equals(m)) {
+            return "NORMAL";
+        }
         if (text.contains("overnight") || text.contains("batch") || text.contains("investigate for hours")) {
             return "BATCH";
         }

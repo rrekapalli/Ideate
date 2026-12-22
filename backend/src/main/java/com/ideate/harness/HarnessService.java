@@ -132,6 +132,18 @@ public class HarnessService {
         return new Skill(id, name, body, enabled);
     }
 
+    public Skill updateSkill(String workspaceId, String skillId, String name, String body, boolean enabled) {
+        jdbc.update("""
+                UPDATE workspace_skill SET name = COALESCE(?, name), body = COALESCE(?, body), enabled = ?
+                WHERE id = ? AND workspace_id = ?
+                """, name, body, enabled, skillId, workspaceId);
+        return skills(workspaceId).stream().filter(s -> s.id().equals(skillId)).findFirst().orElse(null);
+    }
+
+    public void deleteSkill(String workspaceId, String skillId) {
+        jdbc.update("DELETE FROM workspace_skill WHERE id = ? AND workspace_id = ?", skillId, workspaceId);
+    }
+
     public void seedSkills(String workspaceId, String persona) {
         if (!skills(workspaceId).isEmpty()) {
             return;
@@ -155,6 +167,15 @@ public class HarnessService {
                 VALUES (?,?,?,?,?, TRUE, ?)
                 """, id, workspaceId, kind, target, interval, java.sql.Timestamp.from(Instant.now()));
         return new Watch(id, kind, target, interval, true);
+    }
+
+    public void setWatchEnabled(String workspaceId, String watchId, boolean enabled) {
+        jdbc.update("UPDATE workspace_watch SET enabled = ? WHERE id = ? AND workspace_id = ?",
+                enabled, watchId, workspaceId);
+    }
+
+    public void deleteWatch(String workspaceId, String watchId) {
+        jdbc.update("DELETE FROM workspace_watch WHERE id = ? AND workspace_id = ?", watchId, workspaceId);
     }
 
     public List<String> runWatches(String workspaceId) {
@@ -220,6 +241,9 @@ public class HarnessService {
     }
 
     public Map<String, Object> proposeImport(String accountId, String source, String payload) {
+        if ("gemini".equalsIgnoreCase(source) && (payload == null || payload.isBlank())) {
+            throw new IllegalArgumentException("Gemini import needs a file.");
+        }
         String id = Ids.id("imp_");
         List<Map<String, String>> threads = parseImport(source, payload);
         Map<String, Object> proposal = new LinkedHashMap<>();
@@ -239,12 +263,21 @@ public class HarnessService {
     }
 
     public Map<String, Object> applyImport(String accountId, String importJobId, String workspaceId, String branchId) {
+        return applyImport(accountId, importJobId, workspaceId, branchId, List.of());
+    }
+
+    public Map<String, Object> applyImport(String accountId, String importJobId, String workspaceId, String branchId,
+                                           List<String> selectedTitles) {
         String json = jdbc.queryForObject("SELECT proposal_json FROM import_job WHERE id = ?", String.class, importJobId);
         int roots = 0;
         try {
             JsonNode root = mapper.readTree(json == null ? "{}" : json);
             for (JsonNode thread : root.path("threads")) {
-                var talk = transcript.createRoot(workspaceId, branchId, thread.path("title").asText("Imported"), "explore");
+                String title = thread.path("title").asText("Imported");
+                if (selectedTitles != null && !selectedTitles.isEmpty() && !selectedTitles.contains(title)) {
+                    continue;
+                }
+                var talk = transcript.createRoot(workspaceId, branchId, title, "explore");
                 String parent = null;
                 JsonNode messages = thread.path("messages");
                 if (!messages.isArray() && thread.hasNonNull("messagesJson")) {
@@ -313,9 +346,7 @@ public class HarnessService {
 
     public String pathMarkdown(String workspaceId, String branchId, String tipId) {
         StringBuilder sb = new StringBuilder("# Talk path\n\n");
-        List<TranscriptService.TranscriptMessage> path = tipId == null
-                ? transcript.list(workspaceId, branchId)
-                : transcript.pathTo(tipId, true);
+        List<TranscriptService.TranscriptMessage> path = transcript.assemblePath(workspaceId, branchId, tipId);
         for (var msg : path) {
             sb.append("## ").append(msg.role()).append(" · ").append(msg.createdAt()).append("\n\n");
             sb.append(msg.content()).append("\n\n");
@@ -326,12 +357,24 @@ public class HarnessService {
     public String mergeMarkdown(String workspaceId, List<String> tipIds) {
         StringBuilder sb = new StringBuilder("# Merged talk paths\n\n");
         java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<>();
+        List<String> joinParents = new ArrayList<>();
+        String lastShared = null;
         for (String tip : tipIds) {
-            for (var msg : transcript.pathTo(tip, true)) {
+            for (var msg : transcript.assemblePath(workspaceId, null, tip)) {
                 if (seen.add(msg.id())) {
                     sb.append("## ").append(msg.role()).append("\n\n").append(msg.content()).append("\n\n");
+                    lastShared = msg.id();
                 }
             }
+            if (tip != null) {
+                joinParents.add(tip);
+            }
+        }
+        if (joinParents.size() >= 2 && lastShared != null) {
+            var join = transcript.append(workspaceId, transcript.get(lastShared).branchId(), "system",
+                    "Merged talk paths", "explore", transcript.get(lastShared).talkRootId(), lastShared, null);
+            transcript.setJoinParents(join.id(), joinParents);
+            sb.append("## join\n\nMerged ").append(joinParents.size()).append(" paths.\n");
         }
         return sb.toString();
     }
@@ -351,6 +394,16 @@ public class HarnessService {
     public void assignCluster(String workspaceId, String clusterId) {
         String next = clusterId == null || clusterId.isBlank() ? null : clusterId;
         jdbc.update("UPDATE workspace SET cluster_id = ? WHERE id = ?", next, workspaceId);
+    }
+
+    public Cluster renameCluster(String accountId, String clusterId, String name) {
+        jdbc.update("UPDATE workspace_cluster SET name = ? WHERE id = ? AND account_id = ?", name, clusterId, accountId);
+        return clusters(accountId).stream().filter(c -> c.id().equals(clusterId)).findFirst().orElse(null);
+    }
+
+    public void deleteCluster(String accountId, String clusterId) {
+        jdbc.update("UPDATE workspace SET cluster_id = NULL WHERE cluster_id = ?", clusterId);
+        jdbc.update("DELETE FROM workspace_cluster WHERE id = ? AND account_id = ?", clusterId, accountId);
     }
 
     public Map<String, Object> publish(String workspaceId, String kind, String body) {
@@ -471,17 +524,7 @@ public class HarnessService {
         List<Map<String, String>> messages = new ArrayList<>();
         JsonNode mapping = conv.path("mapping");
         if (mapping.isObject()) {
-            mapping.fields().forEachRemaining(entry -> {
-                JsonNode message = entry.getValue().path("message");
-                if (message.isMissingNode() || message.path("content").isMissingNode()) {
-                    return;
-                }
-                String role = message.path("author").path("role").asText("user");
-                String text = extractText(message.path("content"));
-                if (!text.isBlank()) {
-                    messages.add(Map.of("role", "assistant".equals(role) ? "assistant" : "user", "content", text));
-                }
-            });
+            walkChatGptMapping(mapping, mappingRootId(mapping), messages, new java.util.HashSet<>());
         } else if (conv.path("messages").isArray()) {
             for (JsonNode msg : conv.path("messages")) {
                 messages.add(Map.of(
@@ -491,6 +534,38 @@ public class HarnessService {
         }
         thread.put("messagesJson", mapper.writeValueAsString(messages));
         return thread;
+    }
+
+    private static String mappingRootId(JsonNode mapping) {
+        var ids = mapping.fieldNames();
+        String fallback = null;
+        while (ids.hasNext()) {
+            String id = ids.next();
+            fallback = fallback == null ? id : fallback;
+            JsonNode parent = mapping.path(id).path("parent");
+            if (parent.isMissingNode() || parent.isNull() || parent.asText("").isBlank()) {
+                return id;
+            }
+        }
+        return fallback;
+    }
+
+    private void walkChatGptMapping(JsonNode mapping, String id, List<Map<String, String>> messages, java.util.Set<String> seen) {
+        if (id == null || !seen.add(id) || !mapping.has(id)) {
+            return;
+        }
+        JsonNode node = mapping.path(id);
+        JsonNode message = node.path("message");
+        if (!message.isMissingNode() && !message.path("content").isMissingNode()) {
+            String role = message.path("author").path("role").asText("user");
+            String text = extractText(message.path("content"));
+            if (!text.isBlank() && ("user".equals(role) || "assistant".equals(role))) {
+                messages.add(Map.of("role", role, "content", text));
+            }
+        }
+        for (JsonNode child : node.path("children")) {
+            walkChatGptMapping(mapping, child.asText(), messages, seen);
+        }
     }
 
     private static String extractText(JsonNode content) {

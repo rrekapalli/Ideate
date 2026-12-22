@@ -24,6 +24,16 @@ class TalkPathTest {
     }
 
     @Test
+    void userTurnComesBeforeAssistantWhenWalkingFromTip() {
+        Map<String, TalkPath.Node> byId = TalkPath.index(List.of(
+                node("u1", null, "user", "question"),
+                node("a1", "u1", "assistant", "answer")
+        ));
+        List<TalkPath.Node> path = TalkPath.assemblePath(byId, "a1");
+        assertEquals(List.of("u1", "a1"), path.stream().map(TalkPath.Node::id).toList());
+    }
+
+    @Test
     void strikeAndArchiveDropFromAssemble() {
         Map<String, TalkPath.Node> byId = TalkPath.index(List.of(
                 node("u1", null, "user", "root"),

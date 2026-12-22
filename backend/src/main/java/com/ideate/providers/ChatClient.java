@@ -7,9 +7,15 @@ public interface ChatClient {
 
     ChatResult complete(ChatRequest request);
 
-    record ChatRequest(String model, String baseUrl, String apiKey, List<Message> messages, int tokenBudget, boolean enableTools) {
+    record ChatRequest(String model, String baseUrl, String apiKey, List<Message> messages, int tokenBudget,
+                       boolean enableTools, String reasoningEffort) {
         public ChatRequest(String model, String baseUrl, String apiKey, List<Message> messages, int tokenBudget) {
-            this(model, baseUrl, apiKey, messages, tokenBudget, true);
+            this(model, baseUrl, apiKey, messages, tokenBudget, true, null);
+        }
+
+        public ChatRequest(String model, String baseUrl, String apiKey, List<Message> messages, int tokenBudget,
+                           boolean enableTools) {
+            this(model, baseUrl, apiKey, messages, tokenBudget, enableTools, null);
         }
     }
 

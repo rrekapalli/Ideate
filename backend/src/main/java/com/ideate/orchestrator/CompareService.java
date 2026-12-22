@@ -51,6 +51,9 @@ public class CompareService {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.BAD_REQUEST, "Compare needs at least two models");
         }
+        if (!generateAll(workspaceId) && models.size() > 3) {
+            models = models.subList(0, 3);
+        }
         credits.requireAmount(accountId, credits.costFor("NORMAL") * models.size(), "compare");
         String groupId = Ids.id("cmp_");
         var user = transcript.append(workspaceId, branchId, "user", content, mode, talkRootId, tipMessageId, null);
@@ -78,12 +81,49 @@ public class CompareService {
             return List.of();
         }
         var user = assistant.parentId() == null ? null : transcript.get(assistant.parentId());
-        return turns.hydrateGraph(workspaceId, List.of(),
+        String snapshot = "";
+        if (assistant.compareGroupId() != null) {
+            List<String> rows = jdbc.query("""
+                    SELECT project_state FROM compare_snapshot WHERE compare_group_id = ? ORDER BY created_at DESC LIMIT 1
+                    """, (rs, i) -> rs.getString(1), assistant.compareGroupId());
+            if (!rows.isEmpty() && rows.getFirst() != null) {
+                snapshot = rows.getFirst();
+            }
+        }
+        var target = turns.resolveTarget(accountId, workspaceId, "NORMAL", assistant.provider(), assistant.modelId());
+        ChatClient.ChatResult tools = chatClient.complete(new ChatClient.ChatRequest(
+                target.model(), target.baseUrl(), target.apiKey(),
+                List.of(
+                        new ChatClient.Message("system",
+                                "Keep this compare column. Call tools to capture the thinking graph from the kept answer. Do not rewrite the answer."),
+                        new ChatClient.Message("user", (snapshot == null ? "" : snapshot)
+                                + "\n\nKept answer:\n" + assistant.content())
+                ),
+                1600, true, assistant.reasoningEffort()));
+        String generatedBy = (assistant.provider() == null ? "model" : assistant.provider()) + ":"
+                + (assistant.modelId() == null ? "" : assistant.modelId());
+        List<String> created = new ArrayList<>();
+        if (tools != null && tools.error() == null) {
+            created.addAll(turns.applyTools(workspaceId, tools.toolCalls(),
+                    user == null ? null : user.id(), assistant.id(), generatedBy));
+        }
+        created.addAll(turns.hydrateGraph(workspaceId, created,
                 user == null ? "" : user.content(), assistant.content(),
-                user == null ? null : user.id(), assistant.id(),
-                (assistant.provider() == null ? "model" : assistant.provider()) + ":"
-                        + (assistant.modelId() == null ? "" : assistant.modelId()),
-                List.of());
+                user == null ? null : user.id(), assistant.id(), generatedBy, List.of()));
+        if (assistant.talkRootId() != null) {
+            transcript.setTip(assistant.talkRootId(), assistant.id());
+        }
+        return created;
+    }
+
+    private boolean generateAll(String workspaceId) {
+        try {
+            Boolean value = jdbc.queryForObject(
+                    "SELECT compare_generate_all FROM workspace WHERE id = ?", Boolean.class, workspaceId);
+            return Boolean.TRUE.equals(value);
+        } catch (Exception ex) {
+            return false;
+        }
     }
 
     private void runOne(String accountId, String workspaceId, String branchId, String mode, String userMsgId,
@@ -93,7 +133,7 @@ public class CompareService {
                     pick.model(), pick.baseUrl(), pick.apiKey(),
                     List.of(new ChatClient.Message("system", "Answer the latest user question clearly."),
                             new ChatClient.Message("user", state)),
-                    1600, false));
+                    1600, false, pick.effort()));
             usage.record(workspaceId, accountId, jobId, pick.provider(), pick.model(), "NORMAL",
                     completion.inputTokens(), completion.outputTokens(), 0);
             if (completion.error() != null) {

@@ -148,6 +148,7 @@ public class WorkspaceService {
         copyEdges(source.id(), dest.id(), branches, objects);
         copyDocuments(source.id(), dest.id());
         copyConversation(source.id(), dest.id(), branches, messages);
+        copyHarness(source.id(), dest.id(), branches, messages);
         copyReports(source.id(), dest.id(), branches, jobs);
         copyProblems(source.id(), dest.id(), objects);
         copyEvents(source.id(), dest.id(), objects, messages);
@@ -226,13 +227,16 @@ public class WorkspaceService {
                     INSERT INTO transcript_message (
                         id, workspace_id, branch_id, role, content, mode, created_at,
                         parent_id, talk_root_id, sibling_order, path_status, edited_from_id,
-                        provider, model_id, reasoning_effort, job_class, talk_summary, compare_group_id)
-                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                        provider, model_id, reasoning_effort, job_class, talk_summary, compare_group_id,
+                        context_tokens_in, context_window, reasoning_text, search_used)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                     """,
                     newId, destWs, branch, row.get("role"), row.get("content"), row.get("mode"), row.get("created_at"),
                     null, null, row.get("sibling_order"), row.get("path_status"), null,
                     row.get("provider"), row.get("model_id"), row.get("reasoning_effort"), row.get("job_class"),
-                    row.get("talk_summary"), row.get("compare_group_id"));
+                    row.get("talk_summary"), row.get("compare_group_id"),
+                    row.get("context_tokens_in"), row.get("context_window"), row.get("reasoning_text"),
+                    row.get("search_used"));
         }
         Map<String, String> roots = new HashMap<>();
         List<Map<String, Object>> rootRows = jdbc.queryForList(
@@ -264,6 +268,25 @@ public class WorkspaceService {
                     roots.get(str(row.get("talk_root_id"))),
                     ids.get(str(row.get("edited_from_id"))),
                     newId);
+            Object joins = row.get("join_parent_ids");
+            if (joins instanceof java.sql.Array array) {
+                try {
+                    Object raw = array.getArray();
+                    if (raw instanceof String[] parents) {
+                        List<String> mapped = new ArrayList<>();
+                        for (String parent : parents) {
+                            String next = ids.get(parent);
+                            if (next != null) {
+                                mapped.add(next);
+                            }
+                        }
+                        jdbc.update("UPDATE transcript_message SET join_parent_ids = ? WHERE id = ?",
+                                mapped.toArray(String[]::new), newId);
+                    }
+                } catch (Exception ignored) {
+                    // join metadata is optional
+                }
+            }
         }
         return ids;
     }
@@ -474,15 +497,17 @@ public class WorkspaceService {
             String newId = Ids.id("cache_");
             ids.put(str(row.get("id")), newId);
             String covered = str(row.get("covers_through_turn_id"));
+            String tip = str(row.get("talk_tip_id"));
             jdbc.update("""
                     INSERT INTO conversation_cache (
                         id, workspace_id, branch_id, summary_text, covers_through_turn_id,
-                        generated_by, status, superseded_by, created_at)
-                    VALUES (?,?,?,?,?,?,?,?,?)
+                        generated_by, status, superseded_by, created_at, talk_tip_id)
+                    VALUES (?,?,?,?,?,?,?,?,?,?)
                     """,
                     newId, destWs, branch, row.get("summary_text"),
                     covered == null ? null : messages.getOrDefault(covered, covered),
-                    row.get("generated_by"), row.get("status"), null, row.get("created_at"));
+                    row.get("generated_by"), row.get("status"), null, row.get("created_at"),
+                    tip == null ? null : messages.get(tip));
         }
         for (Map<String, Object> row : rows) {
             String newId = ids.get(str(row.get("id")));
@@ -491,6 +516,69 @@ public class WorkspaceService {
                 jdbc.update("UPDATE conversation_cache SET superseded_by = ? WHERE id = ?", prior, newId);
             }
         }
+    }
+
+    private void copyHarness(String sourceWs, String destWs, Map<String, String> branches, Map<String, String> messages) {
+        jdbc.queryForList("SELECT * FROM workspace_brief WHERE workspace_id = ?", sourceWs).forEach(row -> {
+            String branch = branches.get(str(row.get("branch_id")));
+            if (branch == null) {
+                return;
+            }
+            jdbc.update("""
+                    INSERT INTO workspace_brief (
+                        id, workspace_id, branch_id, version, body_markdown, generated_from_graph_rev,
+                        user_overrides_json, status, updated_at)
+                    VALUES (?,?,?,?,?,?,?,?,?)
+                    """,
+                    Ids.id("brf_"), destWs, branch, row.get("version"), row.get("body_markdown"),
+                    row.get("generated_from_graph_rev"), row.get("user_overrides_json"),
+                    row.get("status"), row.get("updated_at"));
+        });
+        jdbc.queryForList("SELECT * FROM transcript_annotation WHERE workspace_id = ?", sourceWs).forEach(row -> {
+            String message = messages.get(str(row.get("message_id")));
+            if (message == null) {
+                return;
+            }
+            jdbc.update("""
+                    INSERT INTO transcript_annotation (id, workspace_id, message_id, kind, body, created_by, created_at)
+                    VALUES (?,?,?,?,?,?,?)
+                    """,
+                    Ids.id("ann_"), destWs, message, row.get("kind"), row.get("body"),
+                    row.get("created_by"), row.get("created_at"));
+        });
+        jdbc.queryForList("SELECT * FROM transcript_citation WHERE workspace_id = ?", sourceWs).forEach(row -> {
+            String message = messages.get(str(row.get("message_id")));
+            if (message == null) {
+                return;
+            }
+            jdbc.update("""
+                    INSERT INTO transcript_citation (id, workspace_id, message_id, url, title, snippet, retrieved_at)
+                    VALUES (?,?,?,?,?,?,?)
+                    """,
+                    Ids.id("cit_"), destWs, message, row.get("url"), row.get("title"),
+                    row.get("snippet"), row.get("retrieved_at"));
+        });
+        jdbc.queryForList("SELECT * FROM workspace_skill WHERE workspace_id = ?", sourceWs).forEach(row ->
+                jdbc.update("""
+                        INSERT INTO workspace_skill (id, workspace_id, name, body, enabled, created_at)
+                        VALUES (?,?,?,?,?,?)
+                        """,
+                        Ids.id("skl_"), destWs, row.get("name"), row.get("body"),
+                        row.get("enabled"), row.get("created_at")));
+        jdbc.queryForList("SELECT * FROM workspace_watch WHERE workspace_id = ?", sourceWs).forEach(row ->
+                jdbc.update("""
+                        INSERT INTO workspace_watch (
+                            id, workspace_id, kind, target, interval_minutes, enabled, last_run_at, created_at, last_hash)
+                        VALUES (?,?,?,?,?,?,?,?,?)
+                        """,
+                        Ids.id("wch_"), destWs, row.get("kind"), row.get("target"), row.get("interval_minutes"),
+                        row.get("enabled"), row.get("last_run_at"), row.get("created_at"), row.get("last_hash")));
+        jdbc.update("""
+                UPDATE workspace SET instructions = src.instructions, brief_pinned = src.brief_pinned,
+                    compare_generate_all = src.compare_generate_all, cluster_id = src.cluster_id
+                FROM workspace src
+                WHERE workspace.id = ? AND src.id = ?
+                """, destWs, sourceWs);
     }
 
     private void copyReports(String sourceWs, String destWs, Map<String, String> branches, Map<String, String> jobs) {

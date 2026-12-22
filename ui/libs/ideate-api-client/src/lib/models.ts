@@ -165,6 +165,7 @@ export interface WorkspaceBrief {
   userOverridesJson: string;
   status: string;
   updatedAt: string;
+  pinned?: boolean;
 }
 
 export interface WorkspaceSkill {

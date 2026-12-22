@@ -33,7 +33,11 @@ public class BatchWorker {
         for (JobService.JobRecord job : jobs.listQueued("BATCH")) {
             try {
                 String accountId = jdbc.queryForObject("SELECT account_id FROM ai_job WHERE id = ?", String.class, job.id());
-                turns.runGraphReview(job.workspaceId(), job.id());
+                if ("import".equals(job.agent())) {
+                    turns.runImportExtract(job.workspaceId(), job.id());
+                } else {
+                    turns.runGraphReview(job.workspaceId(), job.id());
+                }
                 credits.debit(accountId, job.workspaceId(), job.id(), "BATCH");
             } catch (Exception ex) {
                 log.warn("BATCH job {} failed: {}", job.id(), ex.getMessage());

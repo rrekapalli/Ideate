@@ -92,7 +92,7 @@ import { ShellContextService } from '../shell/shell-context.service';
     .header-right { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
     .profile-link {
       color: var(--mt-text); text-decoration: none; font-size: var(--mt-fs-sm); font-weight: 650;
-      min-height: 2.2rem; display: inline-flex; align-items: center; padding: 0 0.4rem;
+      min-height: 3rem; display: inline-flex; align-items: center; padding: 0 0.4rem;
     }
     .search-wrap { position: relative; display: flex; align-items: center; }
     .search {

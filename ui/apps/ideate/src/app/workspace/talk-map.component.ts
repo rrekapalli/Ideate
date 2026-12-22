@@ -1,4 +1,4 @@
-import { Component, effect, input, output } from '@angular/core';
+import { Component, effect, input, output, signal } from '@angular/core';
 import {
   NgDiagramBackgroundComponent,
   NgDiagramComponent,
@@ -39,6 +39,8 @@ import { TalkMapNodeComponent } from './talk-map-node.component';
         <ng-diagram-background type="grid" />
       </ng-diagram>
       <div class="zoom-bar">
+        <mt-button size="sm" variant="outlined" [label]="showArchived() ? 'Hide archived' : 'Show archived'" (clicked)="toggleArchived()" />
+        <mt-button size="sm" variant="outlined" [label]="cardsOnly() ? 'All turns' : 'Card paths'" (clicked)="toggleCards()" />
         <mt-button size="sm" variant="outlined" label="Zoom out" (clicked)="zoomBy(0.85)" />
         <mt-button size="sm" variant="outlined" label="Zoom in" (clicked)="zoomBy(1.18)" />
         <mt-button size="sm" variant="outlined" label="Fit" (clicked)="fitToContent()" />
@@ -65,6 +67,8 @@ export class TalkMapComponent {
   readonly select = output<TranscriptMessage>();
   readonly cameraChange = output<{ x: number; y: number; scale: number }>();
   readonly merge = output<void>();
+  readonly showArchived = signal(true);
+  readonly cardsOnly = signal(false);
   readonly model = initializeModel({ nodes: [], edges: [], metadata: { viewport: { x: 0, y: 0, scale: 1 } } });
   readonly nodeTemplates = (() => {
     const map = new NgDiagramNodeTemplateMap();
@@ -151,7 +155,30 @@ export class TalkMapComponent {
     }
   }
 
+  toggleArchived() {
+    this.showArchived.update((v) => !v);
+    this.sync(this.messages(), new Set(this.pathIds()), this.cards());
+  }
+
+  toggleCards() {
+    this.cardsOnly.update((v) => !v);
+    this.sync(this.messages(), new Set(this.pathIds()), this.cards());
+  }
+
+  private visibleMessages(msgs: TranscriptMessage[], cards: IdeaObject[]): TranscriptMessage[] {
+    return msgs.filter((m) => {
+      if (!this.showArchived() && m.pathStatus === 'archived') {
+        return false;
+      }
+      if (this.cardsOnly()) {
+        return cards.some((c) => c.sourceUserMessageId === m.id || c.sourceAssistantMessageId === m.id);
+      }
+      return true;
+    });
+  }
+
   private sync(msgs: TranscriptMessage[], path: Set<string>, cards: IdeaObject[]) {
+    msgs = this.visibleMessages(msgs, cards);
     const depth = new Map<string, number>();
     const byParent = new Map<string, TranscriptMessage[]>();
     for (const m of msgs) {

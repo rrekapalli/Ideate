@@ -242,6 +242,10 @@ export class IdeateApi {
     return this.http.post(this.url(`/workspaces/${workspaceId}/talk/restore`), { messageId });
   }
 
+  reorderTalk(workspaceId: string, messageId: string, siblingOrder: number) {
+    return this.http.patch(this.url(`/workspaces/${workspaceId}/talk/reorder`), { messageId, siblingOrder });
+  }
+
   citations(workspaceId: string, messageId: string) {
     return this.http.get<TranscriptCitation[]>(
       this.url(`/workspaces/${workspaceId}/talk/citations?messageId=${encodeURIComponent(messageId)}`),
@@ -320,12 +324,28 @@ export class IdeateApi {
     return this.http.post<WorkspaceSkill>(this.url(`/workspaces/${workspaceId}/skills`), body);
   }
 
+  updateSkill(workspaceId: string, skillId: string, body: { name?: string; body?: string; enabled?: boolean }) {
+    return this.http.put<WorkspaceSkill>(this.url(`/workspaces/${workspaceId}/skills/${skillId}`), body);
+  }
+
+  deleteSkill(workspaceId: string, skillId: string) {
+    return this.http.delete(this.url(`/workspaces/${workspaceId}/skills/${skillId}`));
+  }
+
   watches(workspaceId: string) {
     return this.http.get<WorkspaceWatch[]>(this.url(`/workspaces/${workspaceId}/watches`));
   }
 
   saveWatch(workspaceId: string, body: { kind: string; target?: string; intervalMinutes?: number }) {
     return this.http.post<WorkspaceWatch>(this.url(`/workspaces/${workspaceId}/watches`), body);
+  }
+
+  updateWatch(workspaceId: string, watchId: string, enabled: boolean) {
+    return this.http.put(this.url(`/workspaces/${workspaceId}/watches/${watchId}`), { enabled });
+  }
+
+  deleteWatch(workspaceId: string, watchId: string) {
+    return this.http.delete(this.url(`/workspaces/${workspaceId}/watches/${watchId}`));
   }
 
   runWatches(workspaceId: string) {
@@ -339,10 +359,10 @@ export class IdeateApi {
     );
   }
 
-  applyImport(workspaceId: string, importJobId: string, branchId?: string) {
+  applyImport(workspaceId: string, importJobId: string, branchId?: string, selectedTitles?: string[]) {
     return this.http.post<{ roots: number; workspaceId: string }>(
       this.url(`/workspaces/${workspaceId}/import/apply`),
-      { importJobId, branchId },
+      { importJobId, branchId, selectedTitles },
     );
   }
 
@@ -375,6 +395,14 @@ export class IdeateApi {
     return this.http.post<WorkspaceCluster>(this.url('/me/clusters'), { name });
   }
 
+  renameCluster(clusterId: string, name: string) {
+    return this.http.put<WorkspaceCluster>(this.url(`/me/clusters/${clusterId}`), { name });
+  }
+
+  deleteCluster(clusterId: string) {
+    return this.http.delete(this.url(`/me/clusters/${clusterId}`));
+  }
+
   assignCluster(workspaceId: string, clusterId: string) {
     return this.http.post(this.url(`/workspaces/${workspaceId}/cluster`), { clusterId });
   }
@@ -392,6 +420,10 @@ export class IdeateApi {
 
   dismissProblem(workspaceId: string, problemId: string) {
     return this.http.post(this.url(`/workspaces/${workspaceId}/problems/${problemId}/dismiss`), {});
+  }
+
+  confirmArchive(workspaceId: string, problemId: string) {
+    return this.http.post(this.url(`/workspaces/${workspaceId}/problems/${problemId}/confirm-archive`), {});
   }
 
   accountAiSettings() {

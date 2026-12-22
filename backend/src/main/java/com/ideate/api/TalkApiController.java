@@ -76,12 +76,13 @@ public class TalkApiController {
     public TranscriptService.TalkRoot branch(@PathVariable String id, @RequestBody Map<String, String> body) {
         workspaces.get(account(), id);
         var node = transcript.get(body.get("parentMessageId"));
-        if (node != null) {
-            transcript.setTip(node.talkRootId(), node.id());
-            recordTalkEvent(id, "talk_branched", node.id());
-            return transcript.getRoot(node.talkRootId());
+        if (node == null) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND, "Message not found");
         }
-        return null;
+        transcript.setTip(node.talkRootId(), node.id());
+        recordTalkEvent(id, "talk_branched", node.id());
+        return transcript.getRoot(node.talkRootId());
     }
 
     @PostMapping("/workspaces/{id}/talk/revise")
@@ -116,6 +117,7 @@ public class TalkApiController {
     public void restore(@PathVariable String id, @RequestBody Map<String, String> body) {
         workspaces.get(account(), id);
         transcript.restoreFrom(body.get("messageId"));
+        recordTalkEvent(id, "talk_restored", body.get("messageId"));
     }
 
     @PatchMapping("/workspaces/{id}/talk/reorder")
@@ -154,9 +156,23 @@ public class TalkApiController {
     }
 
     @GetMapping("/workspaces/{id}/brief")
-    public HarnessService.Brief brief(@PathVariable String id, @RequestParam(required = false) String branchId) {
+    public Map<String, Object> brief(@PathVariable String id, @RequestParam(required = false) String branchId) {
         var ws = workspaces.get(account(), id);
-        return harness.getBrief(id, branchId == null ? ws.mainstreamBranchId() : branchId);
+        HarnessService.Brief brief = harness.getBrief(id, branchId == null ? ws.mainstreamBranchId() : branchId);
+        Boolean pinned = jdbc.queryForObject("SELECT brief_pinned FROM workspace WHERE id = ?", Boolean.class, id);
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        if (brief != null) {
+            body.put("id", brief.id());
+            body.put("workspaceId", brief.workspaceId());
+            body.put("branchId", brief.branchId());
+            body.put("version", brief.version());
+            body.put("bodyMarkdown", brief.bodyMarkdown());
+            body.put("userOverridesJson", brief.userOverridesJson());
+            body.put("status", brief.status());
+            body.put("updatedAt", brief.updatedAt());
+        }
+        body.put("pinned", Boolean.TRUE.equals(pinned));
+        return body;
     }
 
     @PostMapping("/workspaces/{id}/brief/refresh")
@@ -225,6 +241,22 @@ public class TalkApiController {
                 !Boolean.FALSE.equals(body.get("enabled")));
     }
 
+    @PutMapping("/workspaces/{id}/skills/{skillId}")
+    public HarnessService.Skill updateSkill(@PathVariable String id, @PathVariable String skillId,
+                                            @RequestBody Map<String, Object> body) {
+        workspaces.get(account(), id);
+        return harness.updateSkill(id, skillId,
+                body.get("name") == null ? null : String.valueOf(body.get("name")),
+                body.get("body") == null ? null : String.valueOf(body.get("body")),
+                !Boolean.FALSE.equals(body.get("enabled")));
+    }
+
+    @DeleteMapping("/workspaces/{id}/skills/{skillId}")
+    public void deleteSkill(@PathVariable String id, @PathVariable String skillId) {
+        workspaces.get(account(), id);
+        harness.deleteSkill(id, skillId);
+    }
+
     @GetMapping("/workspaces/{id}/watches")
     public List<HarnessService.Watch> watches(@PathVariable String id) {
         workspaces.get(account(), id);
@@ -239,6 +271,18 @@ public class TalkApiController {
                 body.get("target") == null ? null : String.valueOf(body.get("target")), interval);
     }
 
+    @PutMapping("/workspaces/{id}/watches/{watchId}")
+    public void updateWatch(@PathVariable String id, @PathVariable String watchId, @RequestBody Map<String, Object> body) {
+        workspaces.get(account(), id);
+        harness.setWatchEnabled(id, watchId, !Boolean.FALSE.equals(body.get("enabled")));
+    }
+
+    @DeleteMapping("/workspaces/{id}/watches/{watchId}")
+    public void deleteWatch(@PathVariable String id, @PathVariable String watchId) {
+        workspaces.get(account(), id);
+        harness.deleteWatch(id, watchId);
+    }
+
     @PostMapping("/workspaces/{id}/watches/run")
     public Map<String, Object> runWatches(@PathVariable String id) {
         workspaces.get(account(), id);
@@ -251,10 +295,15 @@ public class TalkApiController {
     }
 
     @PostMapping("/workspaces/{id}/import/apply")
-    public Map<String, Object> applyImport(@PathVariable String id, @RequestBody Map<String, String> body) {
+    public Map<String, Object> applyImport(@PathVariable String id, @RequestBody Map<String, Object> body) {
         var ws = workspaces.get(account(), id);
-        Map<String, Object> applied = harness.applyImport(account(), body.get("importJobId"), id,
-                body.getOrDefault("branchId", ws.mainstreamBranchId()));
+        @SuppressWarnings("unchecked")
+        List<String> selected = body.get("selectedTitles") instanceof List<?> list
+                ? list.stream().map(String::valueOf).toList()
+                : List.of();
+        String branchId = body.get("branchId") == null ? ws.mainstreamBranchId() : String.valueOf(body.get("branchId"));
+        Map<String, Object> applied = harness.applyImport(account(), String.valueOf(body.get("importJobId")), id,
+                branchId, selected);
         jobs.enqueue(id, account(), "BATCH", "explore", "import", List.of());
         return applied;
     }
@@ -317,6 +366,16 @@ public class TalkApiController {
         return harness.saveCluster(account(), body.get("name"));
     }
 
+    @PutMapping("/me/clusters/{clusterId}")
+    public HarnessService.Cluster renameCluster(@PathVariable String clusterId, @RequestBody Map<String, String> body) {
+        return harness.renameCluster(account(), clusterId, body.get("name"));
+    }
+
+    @DeleteMapping("/me/clusters/{clusterId}")
+    public void deleteCluster(@PathVariable String clusterId) {
+        harness.deleteCluster(account(), clusterId);
+    }
+
     @PostMapping("/workspaces/{id}/cluster")
     public void assignCluster(@PathVariable String id, @RequestBody Map<String, String> body) {
         workspaces.get(account(), id);
@@ -340,6 +399,20 @@ public class TalkApiController {
     @PostMapping("/workspaces/{id}/problems/{problemId}/dismiss")
     public void dismiss(@PathVariable String id, @PathVariable String problemId) {
         workspaces.get(account(), id);
+        jdbc.update("UPDATE graph_problem SET dismissed_at = now() WHERE id = ? AND workspace_id = ?", problemId, id);
+    }
+
+    @PostMapping("/workspaces/{id}/problems/{problemId}/confirm-archive")
+    public void confirmArchive(@PathVariable String id, @PathVariable String problemId) {
+        workspaces.get(account(), id);
+        String message = jdbc.queryForObject(
+                "SELECT message FROM graph_problem WHERE id = ? AND workspace_id = ?", String.class, problemId, id);
+        if (message != null && message.startsWith("Archive talk path from ")) {
+            String rest = message.substring("Archive talk path from ".length());
+            String messageId = rest.split("[? ]")[0];
+            transcript.archiveFrom(messageId);
+            recordTalkEvent(id, "talk_archived", messageId);
+        }
         jdbc.update("UPDATE graph_problem SET dismissed_at = now() WHERE id = ? AND workspace_id = ?", problemId, id);
     }
 

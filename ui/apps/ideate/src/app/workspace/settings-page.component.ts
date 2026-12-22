@@ -116,7 +116,13 @@ import { ThemeService } from '../core/theme/theme.service';
             <section>
               <h2>Skills</h2>
               @for (s of skills(); track s.id) {
-                <p><strong>{{ s.name }}</strong> — {{ s.body }}</p>
+                <p>
+                  <strong>{{ s.name }}</strong> — {{ s.body }}
+                  <mt-button size="sm" variant="outlined" [label]="s.enabled ? 'Disable' : 'Enable'" (clicked)="toggleSkill(s)" />
+                  <mt-button size="sm" variant="text" label="Delete" (clicked)="removeSkill(s.id)" />
+                </p>
+              } @empty {
+                <p class="lead">No skills yet. Add a markdown procedure, then call it with /skill.</p>
               }
               <label>Name <input [(ngModel)]="skillName" /></label>
               <label>Body <textarea [(ngModel)]="skillBody" rows="3"></textarea></label>
@@ -125,7 +131,13 @@ import { ThemeService } from '../core/theme/theme.service';
             <section>
               <h2>Watches</h2>
               @for (w of watches(); track w.id) {
-                <p>{{ w.kind }} {{ w.target || '' }}</p>
+                <p>
+                  {{ w.kind }} {{ w.target || '' }}
+                  <mt-button size="sm" variant="outlined" [label]="w.enabled ? 'Disable' : 'Enable'" (clicked)="toggleWatch(w)" />
+                  <mt-button size="sm" variant="text" label="Delete" (clicked)="removeWatch(w.id)" />
+                </p>
+              } @empty {
+                <p class="lead">No watches yet. Graph review, brief stale, credit, and URL watches queue Review proposals.</p>
               }
               <label>Kind
                 <select [(ngModel)]="watchKind">
@@ -420,6 +432,38 @@ export class SettingsPageComponent {
     const id = this.workspaceId();
     if (!id) return;
     this.api.saveWatch(id, { kind: this.watchKind, target: this.watchTarget }).subscribe(() => {
+      this.api.watches(id).subscribe((w) => this.watches.set(w));
+    });
+  }
+
+  toggleSkill(skill: WorkspaceSkill) {
+    const id = this.workspaceId();
+    if (!id) return;
+    this.api.updateSkill(id, skill.id, { enabled: !skill.enabled }).subscribe(() => {
+      this.api.skills(id).subscribe((s) => this.skills.set(s));
+    });
+  }
+
+  removeSkill(skillId: string) {
+    const id = this.workspaceId();
+    if (!id) return;
+    this.api.deleteSkill(id, skillId).subscribe(() => {
+      this.api.skills(id).subscribe((s) => this.skills.set(s));
+    });
+  }
+
+  toggleWatch(watch: WorkspaceWatch) {
+    const id = this.workspaceId();
+    if (!id) return;
+    this.api.updateWatch(id, watch.id, !watch.enabled).subscribe(() => {
+      this.api.watches(id).subscribe((w) => this.watches.set(w));
+    });
+  }
+
+  removeWatch(watchId: string) {
+    const id = this.workspaceId();
+    if (!id) return;
+    this.api.deleteWatch(id, watchId).subscribe(() => {
       this.api.watches(id).subscribe((w) => this.watches.set(w));
     });
   }

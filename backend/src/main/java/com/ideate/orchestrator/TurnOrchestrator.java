@@ -158,7 +158,9 @@ public class TurnOrchestrator {
                 documentsFetched = webSearch.lastHitCount(workspaceId);
             }
             ProviderTarget target = resolveProvider(accountId, workspaceId, jobClass, request.provider(), request.model());
-            ChatClient.ChatResult completion = completeWithRetry(target, projectState, !"prompt-builder".equals(mode) && !"operate".equals(mode) || "operate".equals(mode), request.attachmentIds(), workspaceId);
+            ChatClient.ChatResult completion = completeWithRetry(target, projectState,
+                    !"prompt-builder".equals(mode), request.attachmentIds(), workspaceId,
+                    request.reasoningEffort(), mode);
             usage.record(workspaceId, accountId, jobId, target.provider(), target.model(), jobClass,
                     completion.inputTokens(), completion.outputTokens(), 0, searchCalls, documentsFetched);
             if (completion.error() != null) {
@@ -175,7 +177,7 @@ public class TurnOrchestrator {
                         Write 2–4 Markdown paragraphs with typical measured values and units for this topic.
                         If a real paper supports the claim, end with a ### Citations list (Author et al. (Year). Title. Venue. DOI).
                         Never invent citations. Do not reply with bullets only. Do not call tools or mention graphs.
-                        """, false, request.attachmentIds(), workspaceId);
+                        """, false, request.attachmentIds(), workspaceId, request.reasoningEffort(), mode);
                 if (spoken != null && spoken.error() == null) {
                     usage.record(workspaceId, accountId, jobId, target.provider(), target.model(), jobClass,
                             spoken.inputTokens(), spoken.outputTokens(), 0);
@@ -189,7 +191,7 @@ public class TurnOrchestrator {
             var assistantMsg = transcript.append(workspaceId, branchId, "assistant", assistantText, mode,
                     userMsg == null ? null : userMsg.talkRootId(), userMsgId, null);
             transcript.stampAssistant(assistantMsg.id(), target.provider(), target.model(),
-                    request.reasoningEffort(), jobClass, completion.inputTokens(), null,
+                    request.reasoningEffort(), jobClass, completion.inputTokens(), 8192,
                     completion.reasoning(), request.search());
             if (request.search()) {
                 webSearch.persistCitations(workspaceId, assistantMsg.id());
@@ -221,11 +223,17 @@ public class TurnOrchestrator {
     }
 
     private ChatClient.ChatResult completeWithRetry(ProviderTarget target, String projectState, boolean enableTools) {
-        return completeWithRetry(target, projectState, enableTools, List.of(), null);
+        return completeWithRetry(target, projectState, enableTools, List.of(), null, null, null);
     }
 
     private ChatClient.ChatResult completeWithRetry(ProviderTarget target, String projectState, boolean enableTools,
                                                     List<String> attachmentIds, String workspaceId) {
+        return completeWithRetry(target, projectState, enableTools, attachmentIds, workspaceId, null, null);
+    }
+
+    private ChatClient.ChatResult completeWithRetry(ProviderTarget target, String projectState, boolean enableTools,
+                                                    List<String> attachmentIds, String workspaceId,
+                                                    String reasoningEffort, String mode) {
         List<String> bases = new ArrayList<>();
         addUnique(bases, target.baseUrl());
         addUnique(bases, properties.getOllama().getBaseUrl());
@@ -247,16 +255,20 @@ public class TurnOrchestrator {
                     ChatClient.Message user = vision.isEmpty()
                             ? new ChatClient.Message("user", projectState)
                             : new ChatClient.Message("user", projectState, vision);
+                    String system = "operate".equals(mode)
+                            ? SYSTEM + "\nOperate mode: use tools to change the workspace when the user asks. Confirm destructive talk archives by leaving them in Review."
+                            : SYSTEM;
                     last = chatClient.complete(new ChatClient.ChatRequest(
                             model,
                             base,
                             target.apiKey(),
                             List.of(
-                                    new ChatClient.Message("system", SYSTEM),
+                                    new ChatClient.Message("system", system),
                                     user
                             ),
                             1600,
-                            enableTools
+                            enableTools,
+                            reasoningEffort
                     ));
                     if (last.error() == null) {
                         if (!base.equals(target.baseUrl()) || !model.equals(target.model())) {
@@ -519,7 +531,7 @@ public class TurnOrchestrator {
                                     INSERT INTO graph_problem (id, workspace_id, kind, message, object_ids)
                                     VALUES (?, ?, 'talk-archive', ?, '{}')
                                     """, com.ideate.Ids.id("prb_"), workspaceId,
-                                    "Archive talk path from " + messageId + "? Confirm in Chat.");
+                                    "Archive talk path from " + messageId + "? Confirm in Review.");
                         }
                     }
                     case "annotate_message" -> {
@@ -538,7 +550,10 @@ public class TurnOrchestrator {
                         ids.add(captured.id());
                     }
                     case "export_path" -> harness.pathMarkdown(workspaceId, null, assistantMsgId);
-                    case "web_search" -> webSearch.searchForTurn(workspaceId, args.path("query").asText(""));
+                    case "web_search" -> {
+                        webSearch.searchForTurn(workspaceId, args.path("query").asText(""));
+                        webSearch.persistCitations(workspaceId, assistantMsgId);
+                    }
                     case "talk_branch" -> {
                         String parent = textOrNull(args, "parentMessageId");
                         if (parent != null) {
@@ -620,6 +635,33 @@ public class TurnOrchestrator {
                     .toList();
             insertProblem(workspaceId, "review", "Hypothesis exists without Evaluation", hypIds);
             ids.addAll(hypIds);
+        }
+        jobs.markApplied(jobId, ids);
+    }
+
+    public void runImportExtract(String workspaceId, String jobId) {
+        jobs.markRunning(jobId);
+        List<String> ids = new ArrayList<>();
+        for (var root : transcript.listRoots(workspaceId, null)) {
+            var tree = transcript.tree(workspaceId, root.branchId(), root.id(), false);
+            TranscriptService.TranscriptMessage assistant = null;
+            TranscriptService.TranscriptMessage user = null;
+            for (var msg : tree) {
+                if ("user".equals(msg.role())) {
+                    user = msg;
+                } else if ("assistant".equals(msg.role())) {
+                    assistant = msg;
+                }
+            }
+            if (assistant == null) {
+                continue;
+            }
+            ids.addAll(hydrateGraph(workspaceId, List.of(),
+                    user == null ? "" : user.content(), assistant.content(),
+                    user == null ? null : user.id(), assistant.id(), "import", List.of()));
+        }
+        if (!ids.isEmpty()) {
+            insertProblem(workspaceId, "review", "Import extracted cards for Review", ids);
         }
         jobs.markApplied(jobId, ids);
     }
