@@ -204,6 +204,7 @@
             [camera]="talkMapCamera()"
             (select)="openTalkNode($event)"
             (cameraChange)="onTalkMapCamera($event)"
+            (merge)="mergeTalk()"
           />
         } @else if (tab.kind === 'brief') {
           <ideate-brief-page
@@ -327,6 +328,16 @@
           @case ('chat') {
             <div class="chat-thread">
               <div class="talk-crumb">
+                <select
+                  class="talk-root-switch"
+                  aria-label="Talk root"
+                  [ngModel]="talkRootId()"
+                  (ngModelChange)="pickTalkRootById($event)"
+                >
+                  @for (root of talkRoots(); track root.id) {
+                    <option [value]="root.id">{{ root.title }}</option>
+                  }
+                </select>
                 <span>{{ pathCrumb() }}</span>
                 <button type="button" class="linkish" (click)="openCenter('talk')">Map</button>
                 <button type="button" class="linkish" (click)="openCenter('brief')">Brief</button>
@@ -344,8 +355,10 @@
                   [class.bubble--you]="m.role === 'user'"
                   [class.bubble--ai]="m.role === 'assistant'"
                   [class.bubble--sys]="m.role === 'system'"
-                  [class.hl]="highlightedMsg() === m.id"
+                  [class.hl]="highlightedMsg() === m.id || isHighlighted(m.id)"
                   [class.struck]="isStruck(m.id)"
+                  [class.pinned]="isPinned(m.id)"
+                  [class.archived]="m.pathStatus === 'archived'"
                   [attr.id]="'msg-' + m.id"
                   (click)="m.role === 'assistant' && inspectMsg(m)"
                 >
@@ -362,12 +375,24 @@
                     <button type="button" (click)="branchFrom(m); $event.stopPropagation()">Branch</button>
                     <button type="button" (click)="reviseFrom(m); $event.stopPropagation()">Edit</button>
                     <button type="button" (click)="archiveMsg(m); $event.stopPropagation()">Archive</button>
+                    @if (m.pathStatus === 'archived') {
+                      <button type="button" (click)="restoreMsg(m); $event.stopPropagation()">Restore</button>
+                    }
                     <button type="button" (click)="challengeMsg(m); $event.stopPropagation()">Challenge</button>
+                    <button type="button" (click)="compareFrom(m); $event.stopPropagation()">Compare</button>
                     <button type="button" (click)="inspectMsg(m); $event.stopPropagation()">Inspect</button>
                     <button type="button" (click)="copyMsg(m); $event.stopPropagation()">Copy</button>
                     <button type="button" (click)="annotateMsg(m, 'strike'); $event.stopPropagation()">Strike</button>
                     <button type="button" (click)="annotateMsg(m, 'pin'); $event.stopPropagation()">Pin</button>
+                    <button type="button" (click)="annotateMsg(m, 'highlight'); $event.stopPropagation()">Highlight</button>
                   </div>
+                  @if (annotationFor(m.id).length) {
+                    <div class="ann-marks">
+                      @for (a of annotationFor(m.id); track a.id) {
+                        <span class="chip">{{ a.kind }}</span>
+                      }
+                    </div>
+                  }
                   @if (cardsFor(m).length) {
                     <div class="card-jumps">
                       @for (c of cardsFor(m); track c.id) {
@@ -471,6 +496,7 @@
               <option value="medium">Medium</option>
               <option value="high">High</option>
             </select>
+            <input [(ngModel)]="compareModels" aria-label="Compare models" placeholder="model-a, model-b" />
           </div>
           @if (pendingFiles().length) {
             <ul class="pending-files">
@@ -482,7 +508,7 @@
               }
             </ul>
           }
-          <textarea [(ngModel)]="draft" rows="2" [placeholder]="composerPlaceholder(workspace()?.persona)" (keydown.control.enter)="send()"></textarea>
+          <textarea [(ngModel)]="draft" [rows]="composerRows" [placeholder]="composerPlaceholder(workspace()?.persona)" (keydown.control.enter)="send()"></textarea>
           <div class="composer-actions">
             <input #chatFiles type="file" hidden multiple [attr.accept]="acceptFiles" (change)="pickChatFiles($event)" />
             <mt-button variant="icon" icon="attach_file" ariaLabel="Attach files" (clicked)="chatFiles.click()" />
@@ -490,6 +516,7 @@
             <mt-button size="sm" variant="outlined" label="Compare" (clicked)="startCompare()" />
             <mt-button size="sm" variant="outlined" label="Export" (clicked)="exportPath()" />
             <mt-button size="sm" variant="outlined" label="Builder" (clicked)="startBuilder()" />
+            <mt-button size="sm" variant="outlined" [label]="composerRows > 2 ? 'Shrink' : 'Expand'" (clicked)="toggleComposer()" />
             <mt-button icon="send" [label]="'Send'" [disabled]="!canSend()" (clicked)="send()" />
           </div>
         </div>
@@ -762,7 +789,7 @@
   @if (searchOpen()) {
     <div class="overlay" (click)="searchOpen.set(false)">
       <div class="palette" (click)="$event.stopPropagation()">
-        <input [(ngModel)]="searchQuery" (ngModelChange)="runSearch()" (keydown.enter)="runSearch()" placeholder="Jump to a card or document" autofocus />
+        <input [(ngModel)]="searchQuery" (ngModelChange)="runSearch()" (keydown.enter)="runSearch()" placeholder="Jump to a card, document, or talk turn" autofocus />
         @if (isStudent()) {
           <div class="search-chips">
             <button type="button" [class.active]="searchType === ''" (click)="setSearchType('')">All</button>
@@ -803,12 +830,10 @@
   @if (commandOpen()) {
     <div class="overlay" (click)="commandOpen.set(false)">
       <div class="palette" (click)="$event.stopPropagation()">
-        <p class="muted">Commands</p>
-        <button type="button" (click)="runCommand('branch')">Branch talk</button>
-        <button type="button" (click)="runCommand('compare')">Compare models</button>
-        <button type="button" (click)="runCommand('brief')">Refresh brief</button>
-        <button type="button" (click)="runCommand('export')">Export path</button>
-        <button type="button" (click)="runCommand('talk')">Open talk map</button>
+        <input [(ngModel)]="commandQuery" placeholder="Filter commands" aria-label="Filter commands" autofocus />
+        @for (cmd of filteredCommands(); track cmd.id) {
+          <button type="button" (click)="runCommand(cmd.id)">{{ cmd.label }}</button>
+        }
       </div>
     </div>
   }

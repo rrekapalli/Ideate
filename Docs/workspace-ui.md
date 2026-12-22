@@ -9,6 +9,7 @@ Visual chrome follows the **MoneyTree** workstation: `--mt-*` tokens, appearance
 Home is **continue or start**, not a usage dashboard.
 
 - Continue: recent workspaces and any that need attention.
+- Clusters: named folders on Home. Click a folder to filter the table. Assign a workspace to a folder from the table row.
 - All workspaces: a compact table (name, persona, status, objects). Token counts stay on Settings → Usage and in the footer.
 - Start: a question plus a **required persona**. Nothing is pre-selected. The workspace is named from the question, then Chat runs the first Explore turn. Home can also start with **Prompt Builder**; that turn writes no cards and the built prompt lands unsent in the composer.
 
@@ -246,7 +247,7 @@ Do not use a floating chat button as the primary conversation UI.
 
 Keep the *product* rules; they attach to this chrome.
 
-- **Global Search** top right (objects + documents the user can see).
+- **Global Search** top right (objects, documents, and transcript the user can see). Ctrl+P opens the same palette. Ctrl+Shift+P lists commands.
 - Insights are **graph events**, persona-weighted.
 - Timeline rows are **object events**, not a social feed.
 - Confidence belongs to an **object**. No header “98%.”

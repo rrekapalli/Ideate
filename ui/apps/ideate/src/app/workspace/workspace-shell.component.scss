@@ -741,6 +741,14 @@ $right-drawer-width: 320px;
   font-size: var(--mt-fs-xs);
 }
 .bubble.struck { text-decoration: line-through; opacity: 0.7; }
+.bubble.pinned { outline: 1px solid var(--mt-primary); }
+.bubble.archived { opacity: 0.55; }
+.talk-root-switch {
+  min-height: 1.85rem;
+  font: inherit;
+  max-width: 9rem;
+}
+.ann-marks { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0.2rem 0; }
 .chip {
   font-size: 0.65rem;
   border: 1px solid var(--mt-surface-border);
@@ -750,7 +758,7 @@ $right-drawer-width: 320px;
 .composer-controls input, .composer-controls select {
   min-height: 2rem;
   font: inherit;
-  max-width: 7.5rem;
+  max-width: 9.5rem;
 }
 .composer-actions { flex-wrap: wrap; }
 .cite-chips { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.35rem; }

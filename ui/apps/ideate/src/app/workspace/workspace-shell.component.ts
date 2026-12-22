@@ -216,6 +216,8 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   modelId = '';
   effort = 'medium';
   compareModels = 'llama3.2,gpt-4o-mini';
+  composerRows = 2;
+  commandQuery = '';
   searchType = '';
   searchCategory = '';
   draft = '';
@@ -266,6 +268,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
         this.branches.set(res.branches ?? []);
         this.activeBranchId.set(res.workspace.mainstreamBranchId ?? res.branches?.[0]?.id ?? null);
         this.pushShell();
+        this.loadComposerDefaults();
         this.reloadAll(() => {
           if (objectId) {
             this.api.getObject(this.workspaceId, objectId).subscribe((obj) => this.openObject(obj));
@@ -310,6 +313,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   onKey(ev: KeyboardEvent) {
     if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && ev.key.toLowerCase() === 'p') {
       ev.preventDefault();
+      this.commandQuery = '';
       this.commandOpen.set(true);
       return;
     }
@@ -333,6 +337,10 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     if (ev.key === 'Escape' && this.searchOpen()) {
       ev.preventDefault();
       this.searchOpen.set(false);
+    }
+    if (ev.key === 'Escape' && this.commandOpen()) {
+      ev.preventDefault();
+      this.commandOpen.set(false);
     }
     if (this.currentTab()?.kind === 'talk' && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp' || ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
       const tree = this.talkTree();
@@ -2135,6 +2143,13 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     });
   }
 
+  pickTalkRootById(id: string) {
+    const root = this.talkRoots().find((r) => r.id === id);
+    if (root) {
+      this.pickTalkRoot(root);
+    }
+  }
+
   pickTalkRoot(root: TalkRoot) {
     this.talkRootId.set(root.id);
     this.talkTipId.set(root.activeTipId ?? null);
@@ -2220,6 +2235,31 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     this.mode = 'challenge';
     this.branchFrom(m);
     this.draft = 'Challenge this reply: ';
+  }
+
+  compareFrom(m: TranscriptMessage) {
+    if (m.role === 'user') {
+      this.draft = m.content;
+    } else {
+      const parent = this.transcript().find((row) => row.id === m.parentId);
+      this.draft = parent?.content || m.content;
+    }
+    this.startCompare();
+  }
+
+  toggleComposer() {
+    this.composerRows = this.composerRows > 2 ? 2 : 8;
+  }
+
+  private loadComposerDefaults() {
+    this.api.accountAiSettings().subscribe((s) => {
+      if (s.provider) this.provider = s.provider;
+      if (s.model) this.modelId = s.model;
+    });
+    this.api.workspaceAiSettings(this.workspaceId).subscribe((s) => {
+      if (s['provider']) this.provider = s['provider'];
+      if (s['model']) this.modelId = s['model'];
+    });
   }
 
   inspectMsg(m: TranscriptMessage) {
@@ -2327,8 +2367,22 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     this.api.dismissProblem(this.workspaceId, id).subscribe(() => this.reloadAll());
   }
 
+  filteredCommands(): { id: string; label: string }[] {
+    const q = this.commandQuery.trim().toLowerCase();
+    const all = [
+      { id: 'branch', label: 'Branch talk' },
+      { id: 'compare', label: 'Compare models' },
+      { id: 'brief', label: 'Refresh brief' },
+      { id: 'export', label: 'Export path' },
+      { id: 'talk', label: 'Open talk map' },
+      { id: 'merge', label: 'Merge talk paths' },
+    ];
+    return q ? all.filter((c) => c.label.toLowerCase().includes(q)) : all;
+  }
+
   runCommand(cmd: string) {
     this.commandOpen.set(false);
+    this.commandQuery = '';
     if (cmd === 'branch') {
       const last = this.visibleChat().at(-1);
       if (last) this.branchFrom(last);
@@ -2341,6 +2395,8 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
       this.exportPath();
     } else if (cmd === 'talk') {
       this.openCenter('talk');
+    } else if (cmd === 'merge') {
+      this.mergeTalk();
     }
   }
 
@@ -2356,6 +2412,14 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
 
   isStruck(id: string): boolean {
     return this.annotationFor(id).some((a) => a.kind === 'strike');
+  }
+
+  isPinned(id: string): boolean {
+    return this.annotationFor(id).some((a) => a.kind === 'pin');
+  }
+
+  isHighlighted(id: string): boolean {
+    return this.annotationFor(id).some((a) => a.kind === 'highlight');
   }
 
   cardsFor(m: TranscriptMessage): IdeaObject[] {

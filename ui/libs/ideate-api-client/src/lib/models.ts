@@ -27,6 +27,7 @@ export interface WorkspaceSummary extends Workspace {
   inputTokens: number;
   outputTokens: number;
   lastActivity?: string | null;
+  clusterId?: string | null;
 }
 
 export interface IdeaObject {

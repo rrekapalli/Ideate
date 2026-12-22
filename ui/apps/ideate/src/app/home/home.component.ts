@@ -40,8 +40,9 @@ import { RouterLink } from '@angular/router';
           <section class="home-panel panel">
             <h2>Clusters</h2>
             <div class="persona-filters">
+              <button type="button" class="chip" [class.on]="clusterFilter() === 'all'" (click)="clusterFilter.set('all')">All folders</button>
               @for (c of clusters(); track c.id) {
-                <button type="button" class="chip">{{ c.name }}</button>
+                <button type="button" class="chip" [class.on]="clusterFilter() === c.id" (click)="clusterFilter.set(c.id)">{{ c.name }}</button>
               }
               <button type="button" class="chip" (click)="addCluster()">New folder</button>
             </div>
@@ -110,6 +111,16 @@ import { RouterLink } from '@angular/router';
             >
               <ng-template #actions let-row>
                 <div class="row-actions">
+                  <select
+                    class="cluster-assign"
+                    aria-label="Folder"
+                    (change)="assignRowCluster(row['id'], $event)"
+                  >
+                    <option value="" [selected]="!clusterOf(row['id'])">No folder</option>
+                    @for (c of clusters(); track c.id) {
+                      <option [value]="c.id" [selected]="clusterOf(row['id']) === c.id">{{ c.name }}</option>
+                    }
+                  </select>
                   <mt-button size="sm" [label]="'Open'" (clicked)="openById(row['id'])" />
                   <mt-button size="sm" variant="text" icon="recycle_bin" [label]="'Delete'" (clicked)="removeById(row['id'])" />
                 </div>
@@ -256,7 +267,8 @@ import { RouterLink } from '@angular/router';
     .ws-card-top { display: flex; align-items: center; gap: 0.35rem; }
     .ws-name { font-weight: 650; }
     .meta { display: block; margin-top: 0.12rem; font-size: var(--mt-fs-sm); color: var(--mt-text-muted); text-transform: capitalize; }
-    .row-actions { display: flex; gap: 0.3rem; }
+    .row-actions { display: flex; gap: 0.3rem; align-items: center; }
+    .cluster-assign { min-height: 1.85rem; font: inherit; max-width: 8.5rem; }
 
     .dock {
       flex-shrink: 0;
@@ -319,6 +331,7 @@ export class HomeComponent {
   readonly credits = signal<number | null>(null);
   readonly error = signal('');
   readonly filter = signal<'all' | Persona>('all');
+  readonly clusterFilter = signal<'all' | string>('all');
   readonly busy = signal(false);
   readonly importOpen = signal(false);
   readonly clusters = signal<{ id: string; name: string }[]>([]);
@@ -343,7 +356,12 @@ export class HomeComponent {
   readonly attention = computed(() => this.rows().filter((w) => w.problemCount > 0).slice(0, 5));
   readonly filtered = computed(() => {
     const f = this.filter();
-    return f === 'all' ? this.rows() : this.rows().filter((w) => w.persona === f);
+    const cluster = this.clusterFilter();
+    return this.rows().filter((w) => {
+      if (f !== 'all' && w.persona !== f) return false;
+      if (cluster !== 'all' && (w.clusterId || '') !== cluster) return false;
+      return true;
+    });
   });
   readonly tableRows = computed(() =>
     this.filtered().map((ws) => ({
@@ -463,6 +481,17 @@ export class HomeComponent {
     const name = prompt('Folder name');
     if (!name?.trim()) return;
     this.api.saveCluster(name.trim()).subscribe(() => this.api.clusters().subscribe((c) => this.clusters.set(c)));
+  }
+
+  clusterOf(id: unknown): string {
+    return this.rows().find((w) => w.id === id)?.clusterId || '';
+  }
+
+  assignRowCluster(id: unknown, ev: Event): void {
+    const workspaceId = String(id ?? '');
+    const clusterId = (ev.target as HTMLSelectElement).value;
+    if (!workspaceId) return;
+    this.api.assignCluster(workspaceId, clusterId).subscribe(() => this.reload());
   }
 
   openById(id: unknown): void {

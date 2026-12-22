@@ -765,7 +765,7 @@ public class WorkspaceService {
 
     public List<WorkspaceSummary> dashboard(String accountId) {
         return jdbc.query("""
-                SELECT w.id, w.account_id, w.name, w.persona, w.created_at, b.id AS mainstream_branch_id,
+                SELECT w.id, w.account_id, w.name, w.persona, w.created_at, w.cluster_id, b.id AS mainstream_branch_id,
                     (SELECT COUNT(*) FROM idea_object o WHERE o.workspace_id = w.id AND o.deleted_at IS NULL) AS object_count,
                     (SELECT COUNT(*) FROM branch br WHERE br.workspace_id = w.id) AS branch_count,
                     (SELECT COUNT(*) FROM document_item d WHERE d.workspace_id = w.id) AS document_count,
@@ -797,7 +797,8 @@ public class WorkspaceService {
                     rs.getInt("usage_minor"),
                     rs.getInt("input_tokens"),
                     rs.getInt("output_tokens"),
-                    last == null ? null : last.toInstant()
+                    last == null ? null : last.toInstant(),
+                    rs.getString("cluster_id")
             );
         }, accountId);
     }
@@ -821,6 +822,7 @@ public class WorkspaceService {
             int usageMinor,
             int inputTokens,
             int outputTokens,
-            Instant lastActivity
+            Instant lastActivity,
+            String clusterId
     ) {}
 }

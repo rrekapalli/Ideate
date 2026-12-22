@@ -39,7 +39,10 @@ import { TalkMapNodeComponent } from './talk-map-node.component';
         <ng-diagram-background type="grid" />
       </ng-diagram>
       <div class="zoom-bar">
+        <mt-button size="sm" variant="outlined" label="Zoom out" (clicked)="zoomBy(0.85)" />
+        <mt-button size="sm" variant="outlined" label="Zoom in" (clicked)="zoomBy(1.18)" />
         <mt-button size="sm" variant="outlined" label="Fit" (clicked)="fitToContent()" />
+        <mt-button size="sm" variant="outlined" label="Merge paths" (clicked)="merge.emit()" />
       </div>
     </div>
   `,
@@ -47,7 +50,7 @@ import { TalkMapNodeComponent } from './talk-map-node.component';
     :host, .wrap { display: block; height: 100%; min-height: 0; position: relative; }
     ng-diagram { display: block; height: 100%; }
     .empty { position: absolute; inset: 1.2rem auto auto 1.2rem; z-index: 2; max-width: 22rem; }
-    .zoom-bar { position: absolute; right: 0.7rem; bottom: 0.7rem; z-index: 3; }
+    .zoom-bar { position: absolute; right: 0.7rem; bottom: 0.7rem; z-index: 3; display: flex; gap: 0.3rem; }
     :host ::ng-deep .talk-map [data-edge-id^='j-'] path,
     :host ::ng-deep [id^='j-'] path { stroke-dasharray: 5 4; }
   `,
@@ -61,6 +64,7 @@ export class TalkMapComponent {
   readonly camera = input<{ x: number; y: number; scale: number } | null>(null);
   readonly select = output<TranscriptMessage>();
   readonly cameraChange = output<{ x: number; y: number; scale: number }>();
+  readonly merge = output<void>();
   readonly model = initializeModel({ nodes: [], edges: [], metadata: { viewport: { x: 0, y: 0, scale: 1 } } });
   readonly nodeTemplates = (() => {
     const map = new NgDiagramNodeTemplateMap();
@@ -102,6 +106,15 @@ export class TalkMapComponent {
     this.ready = true;
     this.sync(this.messages(), new Set(this.pathIds()), this.cards());
     queueMicrotask(() => void this.zoomFit());
+  }
+
+  zoomBy(factor: number) {
+    const v = this.viewport.viewport();
+    if (!v || typeof v.scale !== 'number') {
+      return;
+    }
+    const next = Math.min(2.4, Math.max(0.35, v.scale * factor));
+    void this.viewport.setViewport(v.x, v.y, next);
   }
 
   onViewport(ev: ViewportChangedEvent) {

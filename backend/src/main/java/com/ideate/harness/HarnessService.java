@@ -349,7 +349,8 @@ public class HarnessService {
     }
 
     public void assignCluster(String workspaceId, String clusterId) {
-        jdbc.update("UPDATE workspace SET cluster_id = ? WHERE id = ?", clusterId, workspaceId);
+        String next = clusterId == null || clusterId.isBlank() ? null : clusterId;
+        jdbc.update("UPDATE workspace SET cluster_id = ? WHERE id = ?", next, workspaceId);
     }
 
     public Map<String, Object> publish(String workspaceId, String kind, String body) {

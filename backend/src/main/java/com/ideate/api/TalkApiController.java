@@ -1,6 +1,7 @@
 package com.ideate.api;
 
 import com.ideate.Ids;
+import com.ideate.auth.AuthProperties;
 import com.ideate.auth.CurrentUserHolder;
 import com.ideate.harness.HarnessService;
 import com.ideate.jobs.JobService;
@@ -10,10 +11,12 @@ import com.ideate.transcript.TranscriptService;
 import com.ideate.workspace.WorkspaceService;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -30,10 +33,11 @@ public class TalkApiController {
     private final WebSearchService search;
     private final JdbcTemplate jdbc;
     private final JobService jobs;
+    private final AuthProperties auth;
 
     public TalkApiController(CurrentUserHolder currentUser, WorkspaceService workspaces, TranscriptService transcript,
                              HarnessService harness, CompareService compare, WebSearchService search, JdbcTemplate jdbc,
-                             JobService jobs) {
+                             JobService jobs, AuthProperties auth) {
         this.currentUser = currentUser;
         this.workspaces = workspaces;
         this.transcript = transcript;
@@ -42,6 +46,7 @@ public class TalkApiController {
         this.search = search;
         this.jdbc = jdbc;
         this.jobs = jobs;
+        this.auth = auth;
     }
 
     @GetMapping("/workspaces/{id}/talk/roots")
@@ -320,12 +325,14 @@ public class TalkApiController {
 
     @PostMapping("/workspaces/{id}/publish")
     public Map<String, Object> publish(@PathVariable String id, @RequestBody Map<String, String> body) {
+        requireAuthForSharing();
         workspaces.get(account(), id);
         return harness.publish(id, body.getOrDefault("kind", "brief"), body.getOrDefault("body", ""));
     }
 
     @GetMapping("/workspaces/{id}/mcp")
     public Map<String, Object> mcp(@PathVariable String id, @RequestParam(required = false) String branchId) {
+        requireAuthForSharing();
         var ws = workspaces.get(account(), id);
         return harness.mcpRead(id, branchId == null ? ws.mainstreamBranchId() : branchId);
     }
@@ -345,6 +352,13 @@ public class TalkApiController {
 
     private String account() {
         return currentUser.get().accountId();
+    }
+
+    private void requireAuthForSharing() {
+        if (!auth.isEnabled()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Sharing, published views, and MCP stay gated until auth is turned on.");
+        }
     }
 
     public record CompareModel(String provider, String model, String effort) {}
