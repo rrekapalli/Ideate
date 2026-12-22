@@ -91,6 +91,7 @@ import { cardUserNote, includeCardNoteInAi } from '../cards/card-note';
             <mt-menu #plusMenu [model]="plusItems()">
               <mt-button size="sm" variant="icon" icon="add" ariaLabel="Card actions" (clicked)="plusMenu.toggle($event)" />
             </mt-menu>
+            <mt-button size="sm" variant="outlined" label="Capture" (clicked)="capture.emit()" />
             <mt-button size="sm" variant="outlined" label="Open in Chat" (clicked)="openChat.emit(object())" />
             <mt-button size="sm" variant="icon" icon="recycle_bin" ariaLabel="Delete" (clicked)="menu.emit(object())" />
           </div>
@@ -386,6 +387,7 @@ export class ObjectPageComponent {
   readonly newNode = output<IdeaObject>();
   readonly note = output<IdeaObject>();
   readonly openChat = output<IdeaObject>();
+  readonly capture = output<void>();
   readonly open = output<IdeaObject>();
   readonly changed = output<void>();
   readonly reuse = output<SimilarObject>();

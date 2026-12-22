@@ -169,6 +169,13 @@ import { RouterLink } from '@angular/router';
               [disabled]="busy() || !canStart()"
               (clicked)="startFromPrompt()"
             />
+            <mt-button
+              size="sm"
+              variant="outlined"
+              [label]="'Prompt Builder'"
+              [disabled]="busy() || !canStart()"
+              (clicked)="startFromPrompt(true)"
+            />
           </div>
           <p class="composer-hint">
             Enter to create · Shift+Enter for a new line.
@@ -405,7 +412,7 @@ export class HomeComponent {
     el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
   }
 
-  startFromPrompt(): void {
+  startFromPrompt(builder = false): void {
     const question = this.draft.trim();
     if (!question || this.busy()) return;
     if (!this.persona) {
@@ -420,7 +427,7 @@ export class HomeComponent {
       .createWorkspace(name, persona)
       .pipe(
         switchMap((ws) =>
-          this.api.turn(ws.id, { content: question, mode: 'explore' }).pipe(
+          this.api.turn(ws.id, { content: question, mode: builder ? 'prompt-builder' : 'explore' }).pipe(
             catchError(() => of(null)),
             switchMap(() => of(ws)),
           ),
@@ -431,6 +438,9 @@ export class HomeComponent {
           this.busy.set(false);
           this.draft = '';
           this.shell.workspacesChanged.next();
+          if (builder) {
+            sessionStorage.setItem('ideate.builderDraft', question);
+          }
           void this.router.navigate(['/workspaces', ws.id]);
         },
         error: (err) => {

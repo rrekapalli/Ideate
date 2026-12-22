@@ -51,7 +51,7 @@ public class CompareService {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.BAD_REQUEST, "Compare needs at least two models");
         }
-        credits.require(accountId, "NORMAL");
+        credits.requireAmount(accountId, credits.costFor("NORMAL") * models.size(), "compare");
         String groupId = Ids.id("cmp_");
         var user = transcript.append(workspaceId, branchId, "user", content, mode, talkRootId, tipMessageId, null);
         transcript.setCompareGroup(user.id(), groupId);

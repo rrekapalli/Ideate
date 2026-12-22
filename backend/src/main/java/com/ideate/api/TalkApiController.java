@@ -1,7 +1,9 @@
 package com.ideate.api;
 
+import com.ideate.Ids;
 import com.ideate.auth.CurrentUserHolder;
 import com.ideate.harness.HarnessService;
+import com.ideate.jobs.JobService;
 import com.ideate.orchestrator.CompareService;
 import com.ideate.search.WebSearchService;
 import com.ideate.transcript.TranscriptService;
@@ -27,9 +29,11 @@ public class TalkApiController {
     private final CompareService compare;
     private final WebSearchService search;
     private final JdbcTemplate jdbc;
+    private final JobService jobs;
 
     public TalkApiController(CurrentUserHolder currentUser, WorkspaceService workspaces, TranscriptService transcript,
-                             HarnessService harness, CompareService compare, WebSearchService search, JdbcTemplate jdbc) {
+                             HarnessService harness, CompareService compare, WebSearchService search, JdbcTemplate jdbc,
+                             JobService jobs) {
         this.currentUser = currentUser;
         this.workspaces = workspaces;
         this.transcript = transcript;
@@ -37,6 +41,7 @@ public class TalkApiController {
         this.compare = compare;
         this.search = search;
         this.jdbc = jdbc;
+        this.jobs = jobs;
     }
 
     @GetMapping("/workspaces/{id}/talk/roots")
@@ -68,6 +73,7 @@ public class TalkApiController {
         var node = transcript.get(body.get("parentMessageId"));
         if (node != null) {
             transcript.setTip(node.talkRootId(), node.id());
+            recordTalkEvent(id, "talk_branched", node.id());
             return transcript.getRoot(node.talkRootId());
         }
         return null;
@@ -81,9 +87,11 @@ public class TalkApiController {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.NOT_FOUND, "Message not found");
         }
-        return transcript.append(id, original.branchId() == null ? ws.mainstreamBranchId() : original.branchId(),
+        var saved = transcript.append(id, original.branchId() == null ? ws.mainstreamBranchId() : original.branchId(),
                 "user", body.getOrDefault("content", original.content()), original.mode(),
                 original.talkRootId(), original.parentId(), original.id());
+        recordTalkEvent(id, "talk_revised", saved.id());
+        return saved;
     }
 
     @PostMapping("/workspaces/{id}/talk/tip")
@@ -96,6 +104,7 @@ public class TalkApiController {
     public void archive(@PathVariable String id, @RequestBody Map<String, String> body) {
         workspaces.get(account(), id);
         transcript.archiveFrom(body.get("messageId"));
+        recordTalkEvent(id, "talk_archived", body.get("messageId"));
     }
 
     @PostMapping("/workspaces/{id}/talk/restore")
@@ -239,8 +248,23 @@ public class TalkApiController {
     @PostMapping("/workspaces/{id}/import/apply")
     public Map<String, Object> applyImport(@PathVariable String id, @RequestBody Map<String, String> body) {
         var ws = workspaces.get(account(), id);
-        return harness.applyImport(account(), body.get("importJobId"), id,
+        Map<String, Object> applied = harness.applyImport(account(), body.get("importJobId"), id,
                 body.getOrDefault("branchId", ws.mainstreamBranchId()));
+        jobs.enqueue(id, account(), "BATCH", "explore", "import", List.of());
+        return applied;
+    }
+
+    @GetMapping("/workspaces/{id}/compare-policy")
+    public Map<String, Boolean> comparePolicy(@PathVariable String id) {
+        workspaces.get(account(), id);
+        return Map.of("generateAll", harness.compareGenerateAll(id));
+    }
+
+    @PutMapping("/workspaces/{id}/compare-policy")
+    public Map<String, Boolean> saveComparePolicy(@PathVariable String id, @RequestBody Map<String, Boolean> body) {
+        workspaces.get(account(), id);
+        harness.setCompareGenerateAll(id, Boolean.TRUE.equals(body.get("generateAll")));
+        return comparePolicy(id);
     }
 
     @GetMapping("/workspaces/{id}/export/path")
@@ -310,6 +334,13 @@ public class TalkApiController {
     public void dismiss(@PathVariable String id, @PathVariable String problemId) {
         workspaces.get(account(), id);
         jdbc.update("UPDATE graph_problem SET dismissed_at = now() WHERE id = ? AND workspace_id = ?", problemId, id);
+    }
+
+    private void recordTalkEvent(String workspaceId, String type, String messageId) {
+        jdbc.update("""
+                INSERT INTO object_event (id, workspace_id, object_id, event_type, payload)
+                VALUES (?,?,NULL,?,?::jsonb)
+                """, Ids.id("evt_"), workspaceId, type, "{\"messageId\":\"" + (messageId == null ? "" : messageId) + "\"}");
     }
 
     private String account() {

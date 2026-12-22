@@ -101,6 +101,14 @@ import { ThemeService } from '../core/theme/theme.service';
               <textarea [(ngModel)]="instructions" rows="5"></textarea>
               <mt-button size="sm" label="Save instructions" (clicked)="saveInstructions()" />
             </section>
+            <section>
+              <h2>Compare policy</h2>
+              <label>
+                <input type="checkbox" [(ngModel)]="compareGenerateAll" />
+                Generate every listed compare model
+              </label>
+              <mt-button size="sm" label="Save compare policy" (clicked)="saveComparePolicy()" />
+            </section>
           </div>
         </mt-tab>
         <mt-tab value="skills" label="Skills">
@@ -335,6 +343,7 @@ export class SettingsPageComponent {
   skillBody = '';
   watchKind = 'graph-review';
   watchTarget = '';
+  compareGenerateAll = false;
   readonly skills = signal<WorkspaceSkill[]>([]);
   readonly watches = signal<WorkspaceWatch[]>([]);
 
@@ -372,6 +381,13 @@ export class SettingsPageComponent {
     this.api.instructions(id).subscribe((s) => this.instructions = s.instructions || '');
     this.api.skills(id).subscribe((s) => this.skills.set(s));
     this.api.watches(id).subscribe((w) => this.watches.set(w));
+    this.api.comparePolicy(id).subscribe((p) => this.compareGenerateAll = !!p.generateAll);
+  }
+
+  saveComparePolicy() {
+    const id = this.workspaceId();
+    if (!id) return;
+    this.api.saveComparePolicy(id, this.compareGenerateAll).subscribe();
   }
 
   saveAccountAi() {

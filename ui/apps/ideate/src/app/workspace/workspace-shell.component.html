@@ -175,6 +175,7 @@
             (newNode)="promptNewNode($event)"
             (note)="promptNote($event)"
             (openChat)="jumpChat($event)"
+            (capture)="captureSelection()"
             (open)="openObject($event)"
             (changed)="reloadAll()"
             (reuse)="reuseFrom($event, tab.object)"
@@ -210,6 +211,7 @@
             [pinned]="briefPinned()"
             (refresh)="refreshBrief()"
             (pin)="pinBrief($event)"
+            (capture)="captureSelection()"
           />
         } @else if (tab.kind === 'compare') {
           <ideate-compare-page
@@ -243,6 +245,7 @@
             [error]="report()?.error ?? null"
             [workspaceName]="workspace()?.name ?? ''"
             [questionTitle]="primaryQuestionTitle()"
+            (capture)="captureSelection()"
           />
         } @else {
           <div class="doc">
@@ -375,6 +378,13 @@
                   @if (chatText(m)) {
                     <ideate-md [source]="chatText(m)" />
                   }
+                  @if ((citations()[m.id] || []).length) {
+                    <div class="cite-chips">
+                      @for (c of citations()[m.id] || []; track c.id) {
+                        <a class="chip" [href]="c.url || '#'" target="_blank" rel="noopener">{{ c.title }}</a>
+                      }
+                    </div>
+                  }
                   @if (messageAttachments(m.id).length) {
                     <ideate-attachment-list
                       [items]="messageAttachments(m.id)"
@@ -479,7 +489,7 @@
             <mt-button size="sm" variant="outlined" [label]="searchOn ? 'Search on' : 'Search'" (clicked)="searchOn = !searchOn" />
             <mt-button size="sm" variant="outlined" label="Compare" (clicked)="startCompare()" />
             <mt-button size="sm" variant="outlined" label="Export" (clicked)="exportPath()" />
-            <mt-button size="sm" variant="outlined" label="Builder" (clicked)="mode = 'prompt-builder'" />
+            <mt-button size="sm" variant="outlined" label="Builder" (clicked)="startBuilder()" />
             <mt-button icon="send" [label]="'Send'" [disabled]="!canSend()" (clicked)="send()" />
           </div>
         </div>

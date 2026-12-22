@@ -753,6 +753,8 @@ $right-drawer-width: 320px;
   max-width: 7.5rem;
 }
 .composer-actions { flex-wrap: wrap; }
+.cite-chips { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.35rem; }
+.cite-chips a { color: var(--mt-primary); text-decoration: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .msg-actions { transition: none; }

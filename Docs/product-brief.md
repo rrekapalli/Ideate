@@ -1,10 +1,10 @@
 # Product brief
 
 **Product:** Ideate  
-**Status:** inception  
+**Status:** in progress  
 **Client:** Angular 22 PWA (web; desktop/tablet)  
 **Backend:** Java 25  
-**Code:** none yet
+**Deploy:** Proxmox LXCs 7201/7202/7203
 
 ## Problem
 

@@ -271,6 +271,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
             this.api.getObject(this.workspaceId, objectId).subscribe((obj) => this.openObject(obj));
           } else {
             this.restoreResume();
+            this.restoreBuilderDraft();
           }
         });
       },
@@ -332,6 +333,14 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     if (ev.key === 'Escape' && this.searchOpen()) {
       ev.preventDefault();
       this.searchOpen.set(false);
+    }
+    if (this.currentTab()?.kind === 'talk' && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp' || ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
+      const tree = this.talkTree();
+      if (!tree.length) return;
+      const idx = Math.max(0, tree.findIndex((m) => m.id === this.talkTipId()));
+      const next = ev.key === 'ArrowUp' || ev.key === 'ArrowLeft' ? Math.max(0, idx - 1) : Math.min(tree.length - 1, idx + 1);
+      ev.preventDefault();
+      this.openTalkNode(tree[next]);
     }
   }
 
@@ -902,7 +911,20 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
       const to = typeof payload['to'] === 'string' ? this.displayOf(payload['to']) : '';
       return to ? `Linked ${rel} ${to}` : `Linked ${rel}`;
     }
+    if (ev.eventType === 'talk_branched') return 'Talk branched';
+    if (ev.eventType === 'talk_revised') return 'Talk revised';
+    if (ev.eventType === 'talk_archived') return 'Talk archived';
     return ev.eventType.replaceAll('.', ' ');
+  }
+
+  private loadCitations(messages: TranscriptMessage[]) {
+    for (const m of messages) {
+      if (m.role === 'assistant' && m.searchUsed) {
+        this.api.citations(this.workspaceId, m.id).subscribe((c) => {
+          this.citations.update((cur) => ({ ...cur, [m.id]: c }));
+        });
+      }
+    }
   }
 
   private parsePayload(raw: string | undefined): Record<string, unknown> {
@@ -1226,6 +1248,13 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
       if (this.hasUsableReply()) {
         this.awaitingJobId = null;
         this.clearPoll();
+        if (this.mode === 'prompt-builder') {
+          const reply = t.filter((m) => m.role === 'assistant').at(-1);
+          if (reply?.content) {
+            this.draft = reply.content;
+            this.mode = 'explore';
+          }
+        }
         this.reloadAll(() => this.scrollChat());
         return;
       }
@@ -2035,6 +2064,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
           const tip = t.at(-1)?.id ?? this.talkTipId();
           if (tip) this.talkTipId.set(tip);
           this.persistTalkResume();
+          this.loadCitations(t);
           this.scrollChat();
         });
       this.api.talkTree(this.workspaceId, branchId, this.talkRootId() ?? undefined, true)
@@ -2111,6 +2141,29 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     this.talkParentId.set(null);
     this.persistTalkResume();
     this.refreshTalk();
+  }
+
+  startBuilder() {
+    this.mode = 'prompt-builder';
+    this.api.createTalkRoot(this.workspaceId, {
+      branchId: this.activeBranchId() ?? undefined,
+      title: 'Prompt Builder',
+      kind: 'prompt-builder',
+    }).subscribe((root) => this.pickTalkRoot(root));
+  }
+
+  private restoreBuilderDraft() {
+    const draft = sessionStorage.getItem('ideate.builderDraft');
+    if (!draft) return;
+    sessionStorage.removeItem('ideate.builderDraft');
+    this.mode = 'prompt-builder';
+    this.rightOpen.set(true);
+    this.rightTab.set('chat');
+    this.api.transcript(this.workspaceId, this.activeBranchId() ?? undefined).subscribe((t) => {
+      const reply = [...t].reverse().find((m) => m.role === 'assistant' && m.mode === 'prompt-builder');
+      this.draft = reply?.content || draft;
+      this.mode = 'explore';
+    });
   }
 
   newTalkRoot() {
@@ -2201,6 +2254,17 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     const models = this.compareModels.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 3)
       .map((model) => ({ provider: model.includes('gpt') ? 'openai' : 'ollama', model, effort: this.effort }));
     if (models.length < 2) return;
+    const estimate = models.length + ' NORMAL turns';
+    this.confirm.confirm({
+      header: 'Compare models?',
+      message: 'Credit estimate: ' + estimate + '. Writes stay held until you Keep a column.',
+      acceptLabel: 'Compare',
+      rejectLabel: 'Cancel',
+      accept: () => this.runCompare(content, models),
+    });
+  }
+
+  private runCompare(content: string, models: { provider: string; model: string; effort: string }[]) {
     this.api.compare(this.workspaceId, {
       content,
       mode: this.mode,

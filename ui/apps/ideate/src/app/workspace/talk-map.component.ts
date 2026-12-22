@@ -48,6 +48,8 @@ import { TalkMapNodeComponent } from './talk-map-node.component';
     ng-diagram { display: block; height: 100%; }
     .empty { position: absolute; inset: 1.2rem auto auto 1.2rem; z-index: 2; max-width: 22rem; }
     .zoom-bar { position: absolute; right: 0.7rem; bottom: 0.7rem; z-index: 3; }
+    :host ::ng-deep .talk-map [data-edge-id^='j-'] path,
+    :host ::ng-deep [id^='j-'] path { stroke-dasharray: 5 4; }
   `,
 })
 export class TalkMapComponent {

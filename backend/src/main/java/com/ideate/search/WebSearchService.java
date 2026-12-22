@@ -55,6 +55,11 @@ public class WebSearchService {
         return sb.toString();
     }
 
+    public int lastHitCount(String workspaceId) {
+        List<Hit> hits = pending.get(workspaceId);
+        return hits == null ? 0 : hits.size();
+    }
+
     public void persistCitations(String workspaceId, String messageId) {
         List<Hit> hits = pending.remove(workspaceId);
         if (hits == null) {

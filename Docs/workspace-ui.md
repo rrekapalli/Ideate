@@ -10,7 +10,7 @@ Home is **continue or start**, not a usage dashboard.
 
 - Continue: recent workspaces and any that need attention.
 - All workspaces: a compact table (name, persona, status, objects). Token counts stay on Settings → Usage and in the footer.
-- Start: a question plus a **required persona**. Nothing is pre-selected. The workspace is named from the question, then Chat runs the first Explore turn.
+- Start: a question plus a **required persona**. Nothing is pre-selected. The workspace is named from the question, then Chat runs the first Explore turn. Home can also start with **Prompt Builder**; that turn writes no cards and the built prompt lands unsent in the composer.
 
 Credits and estimated INR stay in the footer strip.
 
@@ -47,7 +47,7 @@ Left and right are **collapsible drawers** (not undocked windows). Each drawer i
 | Secondary sidebar | **Right drawer** — Chat (and Insights / Inspector / Outline). |
 | Title bar search | **Global Search**, top right — not a left-nav item. |
 
-The page is the graph. Chat is an input method (Explore), persisted in full as a talk tree. Talk, Brief, and Compare are extra center tabs. Agents stay off the top-level nav.
+The page is the graph. Chat is an input method (Explore), persisted in full as a talk tree. Talk, Brief, and Compare are extra center tabs. Agents stay off the top-level nav. Talk branch, revise, and archive write Timeline events. Compare asks for a credit estimate before it starts. Workspace Settings holds AI, instructions, skills, watches, and compare policy.
 
 ## Profile, theming, and polish
 

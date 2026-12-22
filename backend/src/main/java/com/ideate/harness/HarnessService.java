@@ -5,19 +5,27 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ideate.Ids;
 import com.ideate.graph.GraphService;
 import com.ideate.graph.IdeaObject;
+import com.ideate.jobs.JobService;
 import com.ideate.transcript.TranscriptService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import java.io.ByteArrayOutputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 
 @Service
 public class HarnessService {
@@ -25,12 +33,16 @@ public class HarnessService {
     private final GraphService graph;
     private final TranscriptService transcript;
     private final ObjectMapper mapper;
+    private final JobService jobs;
+    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
 
-    public HarnessService(JdbcTemplate jdbc, GraphService graph, TranscriptService transcript, ObjectMapper mapper) {
+    public HarnessService(JdbcTemplate jdbc, GraphService graph, TranscriptService transcript, ObjectMapper mapper,
+                          JobService jobs) {
         this.jdbc = jdbc;
         this.graph = graph;
         this.transcript = transcript;
         this.mapper = mapper;
+        this.jobs = jobs;
     }
 
     public Brief getBrief(String workspaceId, String branchId) {
@@ -153,15 +165,53 @@ public class HarnessService {
                 continue;
             }
             if ("brief-stale".equals(watch.kind())) {
-                notes.add("Brief watch: refresh if cards changed.");
+                Integer stale = jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM workspace_brief WHERE workspace_id = ? AND status = 'stale'",
+                        Integer.class, workspaceId);
+                if (stale != null && stale > 0) {
+                    notes.add("Brief watch: refresh if cards changed.");
+                    jdbc.update("""
+                            INSERT INTO graph_problem (id, workspace_id, kind, message, object_ids)
+                            VALUES (?, ?, 'watch', ?, '{}')
+                            """, Ids.id("prb_"), workspaceId, "Brief is stale. Refresh from cards.");
+                }
             } else if ("graph-review".equals(watch.kind())) {
+                String accountId = jdbc.queryForObject("SELECT account_id FROM workspace WHERE id = ?", String.class, workspaceId);
+                jobs.enqueue(workspaceId, accountId, "BATCH", "explore", "watch", List.of());
                 notes.add("Graph review watch queued.");
+            } else if ("credit".equals(watch.kind())) {
+                int threshold = 20;
+                try {
+                    if (watch.target() != null && !watch.target().isBlank()) {
+                        threshold = Integer.parseInt(watch.target().trim());
+                    }
+                } catch (NumberFormatException ignored) {
+                    threshold = 20;
+                }
+                Integer balance = jdbc.queryForObject("""
+                        SELECT c.balance FROM credit_account c
+                        JOIN workspace w ON w.account_id = c.account_id WHERE w.id = ?
+                        """, Integer.class, workspaceId);
+                if (balance != null && balance < threshold) {
+                    notes.add("Credit watch: balance " + balance + " is below " + threshold);
+                    jdbc.update("""
+                            INSERT INTO graph_problem (id, workspace_id, kind, message, object_ids)
+                            VALUES (?, ?, 'watch', ?, '{}')
+                            """, Ids.id("prb_"), workspaceId, "Credits " + balance + " are below " + threshold);
+                }
             } else if ("url".equals(watch.kind()) && watch.target() != null) {
                 notes.add("URL watch: " + watch.target());
-                jdbc.update("""
-                        INSERT INTO graph_problem (id, workspace_id, kind, message, object_ids)
-                        VALUES (?, ?, 'watch', ?, '{}')
-                        """, Ids.id("prb_"), workspaceId, "Watched source may have changed: " + watch.target());
+                String hash = fetchHash(watch.target());
+                String previous = jdbc.queryForObject("SELECT last_hash FROM workspace_watch WHERE id = ?", String.class, watch.id());
+                if (hash != null && previous != null && !previous.equals(hash)) {
+                    jdbc.update("""
+                            INSERT INTO graph_problem (id, workspace_id, kind, message, object_ids)
+                            VALUES (?, ?, 'watch', ?, '{}')
+                            """, Ids.id("prb_"), workspaceId, "Watched source changed: " + watch.target());
+                }
+                if (hash != null) {
+                    jdbc.update("UPDATE workspace_watch SET last_hash = ? WHERE id = ?", hash, watch.id());
+                }
             }
             jdbc.update("UPDATE workspace_watch SET last_run_at = ? WHERE id = ?",
                     java.sql.Timestamp.from(Instant.now()), watch.id());
@@ -229,6 +279,8 @@ public class HarnessService {
                 put(zip, "transcript.md", pathMarkdown(workspaceId, branchId, null));
                 Brief brief = getBrief(workspaceId, branchId);
                 put(zip, "brief.md", brief == null ? "" : brief.bodyMarkdown());
+                put(zip, "reports.json", mapper.writeValueAsString(reportManifest(workspaceId)));
+                put(zip, "attachments.json", mapper.writeValueAsString(attachmentManifest(workspaceId)));
             }
             return out.toByteArray();
         } catch (Exception ex) {
@@ -249,6 +301,8 @@ public class HarnessService {
                             ? null
                             : graph.graph(workspaceId, null).nodes().getFirst().branchId());
                     put(zip, prefix + "brief.md", brief == null ? "" : brief.bodyMarkdown());
+                    put(zip, prefix + "reports.json", mapper.writeValueAsString(reportManifest(workspaceId)));
+                    put(zip, prefix + "attachments.json", mapper.writeValueAsString(attachmentManifest(workspaceId)));
                 }
             }
             return out.toByteArray();
@@ -326,6 +380,58 @@ public class HarnessService {
 
     public void setBriefPinned(String workspaceId, boolean pinned) {
         jdbc.update("UPDATE workspace SET brief_pinned = ? WHERE id = ?", pinned, workspaceId);
+    }
+
+    public boolean compareGenerateAll(String workspaceId) {
+        Boolean value = jdbc.queryForObject("SELECT compare_generate_all FROM workspace WHERE id = ?", Boolean.class, workspaceId);
+        return Boolean.TRUE.equals(value);
+    }
+
+    public void setCompareGenerateAll(String workspaceId, boolean generateAll) {
+        jdbc.update("UPDATE workspace SET compare_generate_all = ? WHERE id = ?", generateAll, workspaceId);
+    }
+
+    private List<Map<String, Object>> reportManifest(String workspaceId) {
+        return jdbc.query("""
+                SELECT r.id, r.title, r.current_version, v.body
+                FROM workspace_report r
+                LEFT JOIN workspace_report_version v ON v.report_id = r.id AND v.version = r.current_version
+                WHERE r.workspace_id = ?
+                """, (rs, i) -> {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", rs.getString("id"));
+            row.put("title", rs.getString("title"));
+            row.put("version", rs.getInt("current_version"));
+            row.put("body", rs.getString("body") == null ? "" : rs.getString("body"));
+            return row;
+        }, workspaceId);
+    }
+
+    private List<Map<String, Object>> attachmentManifest(String workspaceId) {
+        return jdbc.query("""
+                SELECT id, original_name, content_type, byte_size, object_id, message_id
+                FROM attachment WHERE workspace_id = ? ORDER BY created_at
+                """, (rs, i) -> {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", rs.getString("id"));
+            row.put("name", rs.getString("original_name"));
+            row.put("contentType", rs.getString("content_type"));
+            row.put("bytes", rs.getLong("byte_size"));
+            row.put("objectId", rs.getString("object_id"));
+            row.put("messageId", rs.getString("message_id"));
+            return row;
+        }, workspaceId);
+    }
+
+    private String fetchHash(String url) {
+        try {
+            HttpRequest request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(8)).GET().build();
+            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(digest.digest(response.body().getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception ex) {
+            return null;
+        }
     }
 
     private List<Map<String, String>> parseImport(String source, String payload) {

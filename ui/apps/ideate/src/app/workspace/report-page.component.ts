@@ -1,12 +1,12 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import { WorkspaceReportVersion } from '@ideate/api-client';
 import { MdViewComponent } from '../shared/md-view.component';
-import { MtProgressComponent } from '@ideate/ui';
+import { MtButtonComponent, MtProgressComponent } from '@ideate/ui';
 import { cleanReportBody, reportFileName, resolveReportTitle } from './report-display';
 
 @Component({
   selector: 'ideate-report-page',
-  imports: [MdViewComponent, MtProgressComponent],
+  imports: [MdViewComponent, MtProgressComponent, MtButtonComponent],
   template: `
     <article class="page">
       @if (generating() && !version()?.body) {
@@ -34,6 +34,7 @@ import { cleanReportBody, reportFileName, resolveReportTitle } from './report-di
             <p class="lede">{{ lede() }}</p>
           }
         </header>
+        <mt-button size="sm" variant="outlined" label="Capture" (clicked)="capture.emit()" />
         <ideate-md [source]="body()" [diagrams]="true" />
       } @else {
         <div class="empty">
@@ -98,6 +99,7 @@ export class ReportPageComponent {
   readonly error = input<string | null>(null);
   readonly workspaceName = input('');
   readonly questionTitle = input('');
+  readonly capture = output<void>();
 
   readonly heading = computed(() =>
     resolveReportTitle({

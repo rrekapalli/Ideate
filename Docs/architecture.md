@@ -184,6 +184,6 @@ This will be a long-lived, graph-heavy SaaS workspace: drawers, object tabs, evo
 
 The center editor is an [ngDiagram](https://www.ngdiagram.dev/) canvas: custom Angular components per object type (compact cards), typed edges, pan and zoom. Click opens a full object tab. The idea-graph store stays behind a model adapter; the library is a view.
 
-The Java API owns the talk tree, path-scoped assemble, compare snapshots, web search citations, workspace brief, skills, watches, import, and zip export. API keys stay on the server. Compare holds graph writes until Keep. BATCH jobs drain on a worker. Sharing, email, calendar, and MCP stay gated while `IDEATE_AUTH_ENABLED=false`.
+The Java API owns the talk tree, path-scoped assemble, compare snapshots, web search citations, workspace brief, skills, watches, import, and zip export. Zip includes graph JSON, talk JSON, transcript markdown, brief, report bodies, and an attachment manifest. Import apply queues a BATCH card extraction into Review. URL watches hash the fetched body and queue Review when it changes. API keys stay on the server. Compare holds graph writes until Keep. BATCH jobs drain on a worker. Sharing, email, calendar, and MCP stay gated while `IDEATE_AUTH_ENABLED=false`.
 
 Stack detail: [technology-stack.md](./technology-stack.md).

@@ -125,6 +125,13 @@ public class TurnOrchestrator {
         if ((parentId == null || parentId.isBlank()) && request.tipMessageId() != null && !request.tipMessageId().isBlank()) {
             parentId = request.tipMessageId();
         }
+        if ("prompt-builder".equals(mode)) {
+            var builderRoot = transcript.ensureRoot(workspaceId, branchId, "prompt-builder");
+            if (talkRootId == null || talkRootId.isBlank() || !talkRootId.equals(builderRoot.id())) {
+                talkRootId = builderRoot.id();
+                parentId = builderRoot.activeTipId();
+            }
+        }
         var userMsg = transcript.append(workspaceId, branchId, "user", content, mode,
                 talkRootId, parentId, request.editedFromId());
         if (!attachmentIds.isEmpty()) {
@@ -140,15 +147,20 @@ public class TurnOrchestrator {
                             TurnRequest request, String userMsgId, String jobId) {
         try {
             String tipId = userMsgId;
-            String projectState = assembler.assemble(workspaceId, branchId, request.content(),
+            String asked = withSkill(workspaceId, request.content());
+            String projectState = assembler.assemble(workspaceId, branchId, asked,
                     request.focusObjectIds(), request.attachmentIds(), mode, tipId);
+            int searchCalls = 0;
+            int documentsFetched = 0;
             if (request.search()) {
                 projectState = projectState + "\n" + webSearch.searchForTurn(workspaceId, request.content());
+                searchCalls = 1;
+                documentsFetched = webSearch.lastHitCount(workspaceId);
             }
             ProviderTarget target = resolveProvider(accountId, workspaceId, jobClass, request.provider(), request.model());
             ChatClient.ChatResult completion = completeWithRetry(target, projectState, !"prompt-builder".equals(mode) && !"operate".equals(mode) || "operate".equals(mode), request.attachmentIds(), workspaceId);
             usage.record(workspaceId, accountId, jobId, target.provider(), target.model(), jobClass,
-                    completion.inputTokens(), completion.outputTokens(), 0);
+                    completion.inputTokens(), completion.outputTokens(), 0, searchCalls, documentsFetched);
             if (completion.error() != null) {
                 log.warn("Turn {} still waiting on model: {}", jobId, completion.error());
                 jobs.markFailed(jobId, completion.error());
@@ -503,7 +515,11 @@ public class TurnOrchestrator {
                     case "archive_talk_path" -> {
                         String messageId = textOrNull(args, "messageId");
                         if (messageId != null) {
-                            transcript.archiveFrom(messageId);
+                            jdbc.update("""
+                                    INSERT INTO graph_problem (id, workspace_id, kind, message, object_ids)
+                                    VALUES (?, ?, 'talk-archive', ?, '{}')
+                                    """, com.ideate.Ids.id("prb_"), workspaceId,
+                                    "Archive talk path from " + messageId + "? Confirm in Chat.");
                         }
                     }
                     case "annotate_message" -> {
@@ -754,6 +770,20 @@ public class TurnOrchestrator {
             this(content, mode, branchId, jobClass, focusObjectIds, attachmentIds,
                     null, null, null, null, null, null, null, false, null, false);
         }
+    }
+
+    private String withSkill(String workspaceId, String content) {
+        if (content == null || !content.regionMatches(true, 0, "/skill", 0, 6)) {
+            return content;
+        }
+        String rest = content.substring(6).trim();
+        String name = rest.contains(" ") ? rest.substring(0, rest.indexOf(' ')) : rest;
+        for (var skill : harness.skills(workspaceId)) {
+            if (skill.enabled() && skill.name().equalsIgnoreCase(name)) {
+                return "Follow this skill:\n" + skill.body() + "\n\n" + rest;
+            }
+        }
+        return content;
     }
 
     public record BatchRequest(String mode, String agent, List<String> focusObjectIds) {}

@@ -15,6 +15,7 @@ import { MdViewComponent } from '../shared/md-view.component';
         </div>
         <div class="actions">
           <mt-button size="sm" variant="outlined" [label]="pinned() ? 'Unpin from assemble' : 'Pin to assemble'" (clicked)="pin.emit(!pinned())" />
+          <mt-button size="sm" variant="outlined" label="Capture" (clicked)="capture.emit()" />
           <mt-button size="sm" [label]="'Refresh from cards'" (clicked)="refresh.emit()" />
         </div>
       </header>
@@ -60,6 +61,7 @@ export class BriefPageComponent {
   readonly pinned = input(false);
   readonly refresh = output<void>();
   readonly pin = output<boolean>();
+  readonly capture = output<void>();
 
   headings(): string[] {
     const body = this.brief()?.bodyMarkdown ?? '';

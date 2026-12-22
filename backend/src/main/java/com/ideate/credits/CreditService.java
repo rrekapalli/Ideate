@@ -32,14 +32,17 @@ public class CreditService {
     }
 
     public void require(String accountId, String jobClass) {
-        int cost = costFor(jobClass);
+        requireAmount(accountId, costFor(jobClass), jobClass);
+    }
+
+    public void requireAmount(String accountId, int cost, String label) {
         if (cost == 0) {
             return;
         }
         CreditBalance bal = balance(accountId);
         if (bal.balance() < cost) {
             throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
-                    "Not enough credits for " + jobClass + " (need " + cost + ", have " + bal.balance() + ")");
+                    "Not enough credits for " + label + " (need " + cost + ", have " + bal.balance() + ")");
         }
     }
 

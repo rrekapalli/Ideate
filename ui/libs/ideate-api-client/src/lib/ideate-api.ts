@@ -406,6 +406,14 @@ export class IdeateApi {
     return this.http.get<Record<string, string>>(this.url(`/workspaces/${workspaceId}/ai-settings`));
   }
 
+  comparePolicy(workspaceId: string) {
+    return this.http.get<{ generateAll: boolean }>(this.url(`/workspaces/${workspaceId}/compare-policy`));
+  }
+
+  saveComparePolicy(workspaceId: string, generateAll: boolean) {
+    return this.http.put<{ generateAll: boolean }>(this.url(`/workspaces/${workspaceId}/compare-policy`), { generateAll });
+  }
+
   saveWorkspaceAiSettings(workspaceId: string, body: Record<string, string>) {
     return this.http.put(this.url(`/workspaces/${workspaceId}/ai-settings`), body);
   }

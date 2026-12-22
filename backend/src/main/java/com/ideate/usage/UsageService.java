@@ -19,14 +19,21 @@ public class UsageService {
 
     public void record(String workspaceId, String accountId, String jobId, String provider, String model,
                        String jobClass, int inputTokens, int outputTokens, int cachedInputTokens) {
+        record(workspaceId, accountId, jobId, provider, model, jobClass, inputTokens, outputTokens, cachedInputTokens, 0, 0);
+    }
+
+    public void record(String workspaceId, String accountId, String jobId, String provider, String model,
+                       String jobClass, int inputTokens, int outputTokens, int cachedInputTokens,
+                       int searchCalls, int documentsFetched) {
         int costMinor = estimateCostMinor(provider, model, inputTokens, outputTokens, cachedInputTokens);
         jdbc.update("""
                 INSERT INTO ai_usage_event (
                     id, workspace_id, account_id, job_id, provider, model, job_class,
-                    input_tokens, output_tokens, cached_input_tokens, estimated_cost_minor, currency)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,'INR')
+                    input_tokens, output_tokens, cached_input_tokens, search_calls, documents_fetched,
+                    estimated_cost_minor, currency)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'INR')
                 """, Ids.id("use_"), workspaceId, accountId, jobId, provider, model, jobClass,
-                inputTokens, outputTokens, cachedInputTokens, costMinor);
+                inputTokens, outputTokens, cachedInputTokens, searchCalls, documentsFetched, costMinor);
     }
 
     public UsageRollup rollup(String workspaceId) {
