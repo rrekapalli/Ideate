@@ -1,5 +1,7 @@
 package com.ideate.orchestrator;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ideate.Ids;
 import com.ideate.context.ProjectStateAssembler;
 import com.ideate.credits.CreditService;
@@ -26,6 +28,7 @@ public class CompareService {
     private final UsageService usage;
     private final OpenAiCompatibleChatClient chatClient;
     private final JdbcTemplate jdbc;
+    private final ObjectMapper mapper;
     private final Executor pool = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "ideate-compare");
         t.setDaemon(true);
@@ -34,7 +37,7 @@ public class CompareService {
 
     public CompareService(TranscriptService transcript, ProjectStateAssembler assembler, TurnOrchestrator turns,
                           CreditService credits, JobService jobs, UsageService usage,
-                          OpenAiCompatibleChatClient chatClient, JdbcTemplate jdbc) {
+                          OpenAiCompatibleChatClient chatClient, JdbcTemplate jdbc, ObjectMapper mapper) {
         this.transcript = transcript;
         this.assembler = assembler;
         this.turns = turns;
@@ -43,6 +46,7 @@ public class CompareService {
         this.usage = usage;
         this.chatClient = chatClient;
         this.jdbc = jdbc;
+        this.mapper = mapper;
     }
 
     public CompareStart start(String accountId, String workspaceId, String branchId, String talkRootId,
@@ -90,22 +94,34 @@ public class CompareService {
                 snapshot = rows.getFirst();
             }
         }
-        var target = turns.resolveTarget(accountId, workspaceId, "NORMAL", assistant.provider(), assistant.modelId());
-        ChatClient.ChatResult tools = chatClient.complete(new ChatClient.ChatRequest(
-                target.model(), target.baseUrl(), target.apiKey(),
-                List.of(
-                        new ChatClient.Message("system",
-                                "Keep this compare column. Call tools to capture the thinking graph from the kept answer. Do not rewrite the answer."),
-                        new ChatClient.Message("user", (snapshot == null ? "" : snapshot)
-                                + "\n\nKept answer:\n" + assistant.content())
-                ),
-                1600, true, assistant.reasoningEffort()));
         String generatedBy = (assistant.provider() == null ? "model" : assistant.provider()) + ":"
                 + (assistant.modelId() == null ? "" : assistant.modelId());
         List<String> created = new ArrayList<>();
-        if (tools != null && tools.error() == null) {
-            created.addAll(turns.applyTools(workspaceId, tools.toolCalls(),
+        List<ChatClient.ToolCall> stored = parseToolCalls(assistant.toolCallsJson());
+        if (generateAll(workspaceId)) {
+            if (assistant.talkRootId() != null) {
+                transcript.setTip(assistant.talkRootId(), assistant.id());
+            }
+            return created;
+        }
+        if (!stored.isEmpty()) {
+            created.addAll(turns.applyTools(accountId, workspaceId, stored,
                     user == null ? null : user.id(), assistant.id(), generatedBy));
+        } else {
+            var target = turns.resolveTarget(accountId, workspaceId, "NORMAL", assistant.provider(), assistant.modelId());
+            ChatClient.ChatResult tools = chatClient.complete(new ChatClient.ChatRequest(
+                    target.model(), target.baseUrl(), target.apiKey(),
+                    List.of(
+                            new ChatClient.Message("system",
+                                    "Keep this compare column. Call tools to capture the thinking graph from the kept answer. Do not rewrite the answer."),
+                            new ChatClient.Message("user", (snapshot == null ? "" : snapshot)
+                                    + "\n\nKept answer:\n" + assistant.content())
+                    ),
+                    1600, true, assistant.reasoningEffort()));
+            if (tools != null && tools.error() == null) {
+                created.addAll(turns.applyTools(accountId, workspaceId, tools.toolCalls(),
+                        user == null ? null : user.id(), assistant.id(), generatedBy));
+            }
         }
         created.addAll(turns.hydrateGraph(workspaceId, created,
                 user == null ? "" : user.content(), assistant.content(),
@@ -131,9 +147,10 @@ public class CompareService {
         try {
             ChatClient.ChatResult completion = chatClient.complete(new ChatClient.ChatRequest(
                     pick.model(), pick.baseUrl(), pick.apiKey(),
-                    List.of(new ChatClient.Message("system", "Answer the latest user question clearly."),
+                    List.of(new ChatClient.Message("system",
+                                    "Answer the latest user question clearly. You may call tools to propose cards; writes stay held until Keep."),
                             new ChatClient.Message("user", state)),
-                    1600, false, pick.effort()));
+                    1600, true, pick.effort()));
             usage.record(workspaceId, accountId, jobId, pick.provider(), pick.model(), "NORMAL",
                     completion.inputTokens(), completion.outputTokens(), 0);
             if (completion.error() != null) {
@@ -145,10 +162,61 @@ public class CompareService {
             transcript.stampAssistant(assistant.id(), pick.provider(), pick.model(), pick.effort(), "NORMAL",
                     completion.inputTokens(), null, completion.reasoning(), false);
             transcript.setCompareGroup(assistant.id(), groupId);
+            transcript.setToolCalls(assistant.id(), writeJson(completion.toolCalls()), writeJson(previewCards(completion.toolCalls())));
+            if (generateAll(workspaceId)) {
+                turns.applyTools(accountId, workspaceId, completion.toolCalls(), userMsgId, assistant.id(),
+                        pick.provider() + ":" + pick.model(), List.of("compare-candidate"));
+            }
             jobs.markApplied(jobId, List.of());
             credits.debit(accountId, workspaceId, jobId, "NORMAL");
         } catch (Exception ex) {
             jobs.markFailed(jobId, ex.getMessage());
+        }
+    }
+
+    private List<ChatClient.ToolCall> parseToolCalls(String json) {
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        try {
+            JsonNode node = mapper.readTree(json);
+            List<ChatClient.ToolCall> calls = new ArrayList<>();
+            if (node.isArray()) {
+                for (JsonNode row : node) {
+                    calls.add(new ChatClient.ToolCall(row.path("name").asText(), row.path("argumentsJson").asText("{}")));
+                }
+            }
+            return calls;
+        } catch (Exception ex) {
+            return List.of();
+        }
+    }
+
+    private List<String> previewCards(List<ChatClient.ToolCall> calls) {
+        List<String> titles = new ArrayList<>();
+        if (calls == null) {
+            return titles;
+        }
+        for (ChatClient.ToolCall call : calls) {
+            if (!"create_node".equals(call.name()) && !"capture".equals(call.name()) && !"attach_citation".equals(call.name())) {
+                continue;
+            }
+            try {
+                JsonNode args = mapper.readTree(call.argumentsJson() == null ? "{}" : call.argumentsJson());
+                String title = args.path("title").asText(args.path("body").asText("Proposed card"));
+                titles.add(title);
+            } catch (Exception ignored) {
+                titles.add("Proposed card");
+            }
+        }
+        return titles;
+    }
+
+    private String writeJson(Object value) {
+        try {
+            return mapper.writeValueAsString(value == null ? List.of() : value);
+        } catch (Exception ex) {
+            return "[]";
         }
     }
 

@@ -1,7 +1,7 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 
-export type AppLeftDrawer = 'workspaces' | 'metrics' | 'objects' | 'documents' | 'branches' | 'reports' | 'talk' | null;
+export type AppLeftDrawer = 'workspaces' | 'objects' | 'documents' | 'branches' | 'reports' | 'talk' | null;
 
 @Injectable({ providedIn: 'root' })
 export class ShellContextService {
@@ -26,7 +26,7 @@ export class ShellContextService {
   readonly showLeftNav = computed(() => this.inWorkspace());
   readonly explorerDrawerOpen = computed(() => {
     const d = this.leftDrawer();
-    return d === 'metrics' || d === 'objects' || d === 'documents' || d === 'branches' || d === 'reports' || d === 'talk';
+    return d === 'objects' || d === 'documents' || d === 'branches' || d === 'reports' || d === 'talk';
   });
 
   toggleLeft(id: Exclude<AppLeftDrawer, null>): void {

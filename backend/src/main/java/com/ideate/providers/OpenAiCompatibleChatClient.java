@@ -191,7 +191,30 @@ public class OpenAiCompatibleChatClient implements ChatClient {
                 fn("talk_branch", Map.of(
                         "type", "object",
                         "properties", Map.of("parentMessageId", Map.of("type", "string")),
-                        "required", List.of("parentMessageId")))
+                        "required", List.of("parentMessageId"))),
+                fn("start_compare", Map.of("type", "object", "properties", Map.of())),
+                fn("import_propose", Map.of(
+                        "type", "object",
+                        "properties", Map.of(
+                                "source", Map.of("type", "string"),
+                                "payload", Map.of("type", "string")
+                        ),
+                        "required", List.of("payload"))),
+                fn("set_workspace_instructions", Map.of(
+                        "type", "object",
+                        "properties", Map.of("instructions", Map.of("type", "string")),
+                        "required", List.of("instructions"))),
+                fn("attach_citation", Map.of(
+                        "type", "object",
+                        "properties", Map.of(
+                                "title", Map.of("type", "string"),
+                                "summary", Map.of("type", "string"),
+                                "body", Map.of("type", "string"),
+                                "url", Map.of("type", "string"),
+                                "displayId", Map.of("type", "string")
+                        ),
+                        "required", List.of("title"))),
+                fn("prepare_report", Map.of("type", "object", "properties", Map.of()))
         );
     }
 

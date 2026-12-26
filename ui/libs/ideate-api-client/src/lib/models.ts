@@ -126,6 +126,8 @@ export interface TranscriptMessage {
   talkSummary?: string | null;
   compareGroupId?: string | null;
   joinParentIds?: string[];
+  toolCallsJson?: string | null;
+  proposedCardsJson?: string | null;
 }
 
 export interface TalkRoot {

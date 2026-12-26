@@ -105,11 +105,11 @@ public class ProjectStateAssembler {
                 sb.append("\nWorkspace brief (private, graph wins on conflict):\n").append(trim(brief, 800)).append('\n');
             }
         }
-        String cache = currentCache(workspaceId, branchId);
+        List<TranscriptService.TranscriptMessage> tail = transcriptService.assemblePath(workspaceId, branchId, talkTipId);
+        String cache = currentCache(workspaceId, branchId, talkTipId, tail);
         if (cache != null && !cache.isBlank()) {
             sb.append("\nEarlier thread (private):\n").append(trim(cache, 600)).append('\n');
         }
-        List<TranscriptService.TranscriptMessage> tail = transcriptService.assemblePath(workspaceId, branchId, talkTipId);
         int from = Math.max(0, tail.size() - 4);
         boolean wroteChat = false;
         for (int i = from; i < tail.size(); i++) {
@@ -154,12 +154,30 @@ public class ProjectStateAssembler {
     }
 
     public String currentCache(String workspaceId, String branchId) {
-        List<String> rows = jdbc.queryForList("""
-                SELECT summary_text FROM conversation_cache
+        return currentCache(workspaceId, branchId, null, List.of());
+    }
+
+    public String currentCache(String workspaceId, String branchId, String talkTipId,
+                               List<TranscriptService.TranscriptMessage> path) {
+        List<String> pathIds = path == null ? List.of() : path.stream().map(TranscriptService.TranscriptMessage::id).toList();
+        if (pathIds.isEmpty() && talkTipId != null) {
+            pathIds = transcriptService.assemblePath(workspaceId, branchId, talkTipId).stream()
+                    .map(TranscriptService.TranscriptMessage::id)
+                    .toList();
+        }
+        List<java.util.Map<String, Object>> rows = jdbc.queryForList("""
+                SELECT summary_text, talk_tip_id FROM conversation_cache
                 WHERE workspace_id = ? AND branch_id = ? AND status = 'current'
-                ORDER BY created_at DESC LIMIT 1
-                """, String.class, workspaceId, branchId);
-        return rows.isEmpty() ? null : rows.getFirst();
+                ORDER BY created_at DESC
+                """, workspaceId, branchId);
+        for (var row : rows) {
+            String tip = row.get("talk_tip_id") == null ? null : String.valueOf(row.get("talk_tip_id"));
+            if (CachePath.accepts(tip, pathIds)) {
+                Object summary = row.get("summary_text");
+                return summary == null ? null : String.valueOf(summary);
+            }
+        }
+        return null;
     }
 
     private WorkspaceBits loadWorkspace(String workspaceId) {

@@ -228,15 +228,16 @@ public class WorkspaceService {
                         id, workspace_id, branch_id, role, content, mode, created_at,
                         parent_id, talk_root_id, sibling_order, path_status, edited_from_id,
                         provider, model_id, reasoning_effort, job_class, talk_summary, compare_group_id,
-                        context_tokens_in, context_window, reasoning_text, search_used)
-                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                        context_tokens_in, context_window, reasoning_text, search_used,
+                        tool_calls_json, proposed_cards_json)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                     """,
                     newId, destWs, branch, row.get("role"), row.get("content"), row.get("mode"), row.get("created_at"),
                     null, null, row.get("sibling_order"), row.get("path_status"), null,
                     row.get("provider"), row.get("model_id"), row.get("reasoning_effort"), row.get("job_class"),
                     row.get("talk_summary"), row.get("compare_group_id"),
                     row.get("context_tokens_in"), row.get("context_window"), row.get("reasoning_text"),
-                    row.get("search_used"));
+                    row.get("search_used"), row.get("tool_calls_json"), row.get("proposed_cards_json"));
         }
         Map<String, String> roots = new HashMap<>();
         List<Map<String, Object>> rootRows = jdbc.queryForList(

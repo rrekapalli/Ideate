@@ -18,17 +18,6 @@
       </div>
       <div class="filter-drawer-content" [class.filter-drawer-content--flush]="explorerTab() === 'objects' || explorerTab() === 'documents' || explorerTab() === 'branches' || explorerTab() === 'reports' || explorerTab() === 'talk'">
         @switch (explorerTab()) {
-          @case ('metrics') {
-            <ideate-workspace-metrics
-              [usage]="usage()"
-              [jobs]="jobs()"
-              [messages]="visibleChat()"
-              [citations]="citations()"
-              [nodes]="graph().nodes"
-              [talkRootCount]="talkRoots().length"
-              [loading]="!talkReady() && !usage()"
-            />
-          }
           @case ('objects') {
             <ideate-objects-tree
               [nodes]="graph().nodes"
@@ -141,7 +130,7 @@
     <div class="editor">
       @if (currentTab(); as tab) {
         @if (tab.kind === 'chat') {
-          <div class="chat-page">
+          <div class="chat-page" [class.composer-expanded]="composerExpanded()">
             <div class="chat-page-body chat-pane" #chatBody>
               <div class="chat-thread">
                 <div class="talk-crumb">
@@ -321,7 +310,7 @@
                 <mt-button size="sm" variant="outlined" label="Compare" (clicked)="startCompare()" />
                 <mt-button size="sm" variant="outlined" label="Export" (clicked)="exportPath()" />
                 <mt-button size="sm" variant="outlined" label="Builder" (clicked)="startBuilder()" />
-                <mt-button size="sm" variant="outlined" [label]="composerRows > 2 ? 'Shrink' : 'Expand'" (clicked)="toggleComposer()" />
+                <mt-button size="sm" variant="outlined" [label]="composerExpanded() ? 'Shrink' : 'Expand'" (clicked)="toggleComposer()" />
                 <mt-button icon="send" [label]="'Send'" [disabled]="!canSend()" (clicked)="send()" />
               </div>
             </div>
@@ -515,6 +504,9 @@
                   @if (p.kind === 'talk-archive') {
                     <button type="button" class="linkish" (click)="confirmArchive(p.id)">Archive path</button>
                   }
+                  @if (p.kind === 'instructions') {
+                    <button type="button" class="linkish" (click)="confirmInstructions(p.id)">Apply instructions</button>
+                  }
                 </div>
               } @empty {
                 <div class="row muted">No open problems.</div>
@@ -546,6 +538,17 @@
       </div>
       <div class="filter-drawer-content">
         @switch (rightTab()) {
+          @case ('metrics') {
+            <ideate-workspace-metrics
+              [usage]="usage()"
+              [jobs]="jobs()"
+              [messages]="visibleChat()"
+              [citations]="citations()"
+              [nodes]="graph().nodes"
+              [talkRootCount]="talkRoots().length"
+              [loading]="!talkReady() && !usage()"
+            />
+          }
           @case ('insights') {
             @for (row of insightRows(); track row.id) {
               <button type="button" class="insight-row" (click)="row.objectId && openById(row.objectId)">
@@ -601,6 +604,12 @@
 
   <nav class="nav-bar right-nav-bar" role="navigation" aria-label="Workspace tools">
     <ul class="nav-menu">
+      <li>
+        <button type="button" class="nav-icon-btn" [class.active]="rightOpen() && rightTab() === 'metrics'" title="Metrics" (click)="selectRight('metrics')">
+          <mt-icon name="bar_chart" [size]="14" />
+          <span class="btn-label">Metrics</span>
+        </button>
+      </li>
       <li>
         <button type="button" class="nav-icon-btn" [class.active]="rightOpen() && rightTab() === 'insights'" title="Insights" (click)="selectRight('insights')">
           <mt-icon name="bolt" [size]="14" />

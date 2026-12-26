@@ -33,6 +33,13 @@ import { MdViewComponent } from '../shared/md-view.component';
               } @else {
                 <ideate-md [source]="col.content" />
               }
+              @if (preview(col).length) {
+                <ul class="preview">
+                  @for (card of preview(col); track card) {
+                    <li>{{ card }}</li>
+                  }
+                </ul>
+              }
               @if (col.role === 'assistant') {
                 <div class="keep">
                   <mt-button size="sm" label="Keep" (clicked)="keep.emit(col)" />
@@ -60,6 +67,7 @@ import { MdViewComponent } from '../shared/md-view.component';
     .skel { color: var(--mt-text-muted); }
     .keep { margin-top: auto; display: flex; gap: 0.35rem; padding-top: 0.6rem; }
     .empty { padding: 1.2rem; }
+    .preview { margin: 0.45rem 0 0; padding-left: 1.1rem; color: var(--mt-text-muted); font-size: var(--mt-fs-sm); }
   `,
 })
 export class ComparePageComponent {
@@ -67,4 +75,16 @@ export class ComparePageComponent {
   readonly estimate = input('2 NORMAL turns');
   readonly keep = output<TranscriptMessage>();
   readonly continueFrom = output<TranscriptMessage>();
+
+  preview(col: TranscriptMessage): string[] {
+    if (!col.proposedCardsJson) {
+      return [];
+    }
+    try {
+      const parsed = JSON.parse(col.proposedCardsJson);
+      return Array.isArray(parsed) ? parsed.map((row) => String(row)) : [];
+    } catch {
+      return [];
+    }
+  }
 }

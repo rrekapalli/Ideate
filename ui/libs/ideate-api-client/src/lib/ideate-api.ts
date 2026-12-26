@@ -426,6 +426,10 @@ export class IdeateApi {
     return this.http.post(this.url(`/workspaces/${workspaceId}/problems/${problemId}/confirm-archive`), {});
   }
 
+  confirmInstructions(workspaceId: string, problemId: string) {
+    return this.http.post(this.url(`/workspaces/${workspaceId}/problems/${problemId}/confirm-instructions`), {});
+  }
+
   accountAiSettings() {
     return this.http.get<{ provider?: string; model?: string; ollamaBaseUrl?: string }>(this.url('/me/ai-settings'));
   }

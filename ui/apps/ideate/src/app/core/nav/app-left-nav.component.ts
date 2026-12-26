@@ -11,12 +11,6 @@ import { ShellContextService } from '../shell/shell-context.service';
     <nav class="nav-bar left-nav-bar" role="navigation" aria-label="Workspace">
       <ul class="nav-menu">
         <li>
-          <button type="button" class="nav-icon-btn" [class.active]="shell.leftDrawer() === 'metrics'" title="Metrics" (click)="shell.toggleLeft('metrics')">
-            <mt-icon name="bar_chart" [size]="14" />
-            <span class="btn-label">Metrics</span>
-          </button>
-        </li>
-        <li>
           <button type="button" class="nav-icon-btn" [class.active]="shell.leftDrawer() === 'objects'" title="Objects" (click)="shell.toggleLeft('objects')">
             <mt-icon name="sitemap" [size]="14" />
             <span class="btn-label">Objects</span>

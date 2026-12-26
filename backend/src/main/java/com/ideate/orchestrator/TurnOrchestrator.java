@@ -74,6 +74,7 @@ public class TurnOrchestrator {
     private final AttachmentService attachments;
     private final com.ideate.search.WebSearchService webSearch;
     private final com.ideate.harness.HarnessService harness;
+    private final com.ideate.reports.ReportService reports;
     private final ConversationGraphHydrator hydrator = new ConversationGraphHydrator();
     private final Executor turnPool = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "ideate-turn");
@@ -87,7 +88,7 @@ public class TurnOrchestrator {
                             IdeateProperties properties, JdbcTemplate jdbc, ObjectMapper mapper,
                             EmbedService embedService, ConversationCacheService cacheService,
                             AttachmentService attachments, com.ideate.search.WebSearchService webSearch,
-                            com.ideate.harness.HarnessService harness) {
+                            com.ideate.harness.HarnessService harness, com.ideate.reports.ReportService reports) {
         this.workspaces = workspaces;
         this.transcript = transcript;
         this.graph = graph;
@@ -105,6 +106,7 @@ public class TurnOrchestrator {
         this.attachments = attachments;
         this.webSearch = webSearch;
         this.harness = harness;
+        this.reports = reports;
     }
 
     public TurnResult turn(String accountId, String workspaceId, TurnRequest request) {
@@ -201,7 +203,7 @@ public class TurnOrchestrator {
             boolean holdWrites = request.compareGroupId() != null && !request.compareGroupId().isBlank()
                     && !request.keepCompare();
             if (!holdWrites && !"prompt-builder".equals(mode)) {
-                createdIds.addAll(applyTools(workspaceId, completion.toolCalls(), userMsgId, assistantMsg.id(),
+                createdIds.addAll(applyTools(accountId, workspaceId, completion.toolCalls(), userMsgId, assistantMsg.id(),
                         generatedBy));
                 createdIds.addAll(hydrateGraph(workspaceId, createdIds, request.content(), assistantText,
                         userMsgId, assistantMsg.id(), generatedBy, request.focusObjectIds()));
@@ -210,7 +212,7 @@ public class TurnOrchestrator {
                 transcript.setCompareGroup(userMsgId, request.compareGroupId());
                 transcript.setCompareGroup(assistantMsg.id(), request.compareGroupId());
             }
-            transcript.setSummary(assistantMsg.id(), summarize(assistantText));
+            writeTalkSummary(accountId, workspaceId, assistantMsg.id(), assistantText);
             jobs.markApplied(jobId, createdIds);
             credits.debit(accountId, workspaceId, jobId, jobClass);
             if ("NORMAL".equals(jobClass) || "DEEP".equals(jobClass)) {
@@ -457,6 +459,16 @@ public class TurnOrchestrator {
 
     public List<String> applyTools(String workspaceId, List<ChatClient.ToolCall> tools,
                                    String userMsgId, String assistantMsgId, String generatedBy) {
+        return applyTools(accountOf(workspaceId), workspaceId, tools, userMsgId, assistantMsgId, generatedBy, List.of());
+    }
+
+    public List<String> applyTools(String accountId, String workspaceId, List<ChatClient.ToolCall> tools,
+                                   String userMsgId, String assistantMsgId, String generatedBy) {
+        return applyTools(accountId, workspaceId, tools, userMsgId, assistantMsgId, generatedBy, List.of());
+    }
+
+    public List<String> applyTools(String accountId, String workspaceId, List<ChatClient.ToolCall> tools,
+                                   String userMsgId, String assistantMsgId, String generatedBy, List<String> extraTags) {
         List<String> ids = new ArrayList<>();
         if (tools == null) {
             return ids;
@@ -482,7 +494,7 @@ public class TurnOrchestrator {
                                 generatedBy, userMsgId, assistantMsgId,
                                 args.path("canvasX").isMissingNode() ? null : args.path("canvasX").asDouble(),
                                 args.path("canvasY").isMissingNode() ? null : args.path("canvasY").asDouble(),
-                                readTags(args),
+                                mergeTags(readTags(args), extraTags),
                                 List.of(),
                                 null
                         ));
@@ -561,6 +573,42 @@ public class TurnOrchestrator {
                             if (node != null) {
                                 transcript.setTip(node.talkRootId(), parent);
                             }
+                        }
+                    }
+                    case "start_compare" -> insertProblem(workspaceId, "review",
+                            "Confirm compare for this path. Credits are checked when Compare starts.", List.of());
+                    case "import_propose" -> {
+                        String source = args.path("source").asText("chatgpt");
+                        String payload = args.path("payload").asText("");
+                        var proposal = harness.proposeImport(accountId, source, payload);
+                        insertProblem(workspaceId, "review",
+                                "Import proposal " + proposal.get("importJobId") + " is ready to confirm.", List.of());
+                    }
+                    case "set_workspace_instructions" -> {
+                        String text = args.path("instructions").asText("");
+                        insertProblem(workspaceId, "instructions",
+                                "Set workspace instructions? Confirm in Review.\n" + text, List.of());
+                    }
+                    case "attach_citation" -> {
+                        IdeaObject targetObj = resolveByKey(workspaceId, args, "displayId", "objectId");
+                        var citation = graph.createObject(workspaceId, null, new GraphService.CreateObjectRequest(
+                                "citation",
+                                args.path("title").asText("Citation"),
+                                args.path("summary").asText(""),
+                                args.path("body").asText(args.path("url").asText("")),
+                                null, "original", null, null,
+                                generatedBy, userMsgId, assistantMsgId,
+                                null, null, mergeTags(List.of(), extraTags),
+                                targetObj == null ? List.of() : List.of(targetObj.id()),
+                                null
+                        ));
+                        ids.add(citation.id());
+                    }
+                    case "prepare_report" -> {
+                        try {
+                            reports.prepare(accountId, workspaceId, null);
+                        } catch (Exception ex) {
+                            insertProblem(workspaceId, "review", "Prepare report: " + ex.getMessage(), List.of());
                         }
                     }
                     case "attach_file" -> {
@@ -644,21 +692,20 @@ public class TurnOrchestrator {
         List<String> ids = new ArrayList<>();
         for (var root : transcript.listRoots(workspaceId, null)) {
             var tree = transcript.tree(workspaceId, root.branchId(), root.id(), false);
-            TranscriptService.TranscriptMessage assistant = null;
-            TranscriptService.TranscriptMessage user = null;
             for (var msg : tree) {
-                if ("user".equals(msg.role())) {
-                    user = msg;
-                } else if ("assistant".equals(msg.role())) {
-                    assistant = msg;
+                if (!"assistant".equals(msg.role())) {
+                    continue;
+                }
+                TranscriptService.TranscriptMessage pairUser = msg.parentId() == null ? null : transcript.get(msg.parentId());
+                List<String> extracted = hydrateGraph(workspaceId, List.of(),
+                        pairUser == null ? "" : pairUser.content(), msg.content(),
+                        pairUser == null ? null : pairUser.id(), msg.id(), "import", List.of());
+                ids.addAll(extracted);
+                if (!extracted.isEmpty()) {
+                    insertProblem(workspaceId, "review",
+                            "Import extracted cards from " + msg.id() + " for Review", extracted);
                 }
             }
-            if (assistant == null) {
-                continue;
-            }
-            ids.addAll(hydrateGraph(workspaceId, List.of(),
-                    user == null ? "" : user.content(), assistant.content(),
-                    user == null ? null : user.id(), assistant.id(), "import", List.of()));
         }
         if (!ids.isEmpty()) {
             insertProblem(workspaceId, "review", "Import extracted cards for Review", ids);
@@ -750,6 +797,62 @@ public class TurnOrchestrator {
         }
         String one = text.replace('\n', ' ').trim();
         return one.length() <= 140 ? one : one.substring(0, 140);
+    }
+
+    private void writeTalkSummary(String accountId, String workspaceId, String messageId, String text) {
+        String fallback = summarize(text);
+        try {
+            credits.require(accountId, "SIMPLE");
+            var job = jobs.enqueue(workspaceId, accountId, "SIMPLE", "explore", "talk-summary", List.of(messageId));
+            jobs.markRunning(job.id());
+            ChatClient.ChatResult result = chatClient.complete(new ChatClient.ChatRequest(
+                    properties.getOllama().getModel(),
+                    properties.getOllama().getBaseUrl(),
+                    "",
+                    List.of(
+                            new ChatClient.Message("system",
+                                    "Write a talk-map summary of at most 140 characters. Output the summary only."),
+                            new ChatClient.Message("user", text == null ? "" : text)
+                    ),
+                    200, false
+            ));
+            String summary = result.error() == null && result.text() != null && !result.text().isBlank()
+                    ? summarize(result.text()) : fallback;
+            transcript.setSummary(messageId, summary);
+            if (result.error() == null) {
+                usage.record(workspaceId, accountId, job.id(), "ollama", properties.getOllama().getModel(), "SIMPLE",
+                        result.inputTokens(), result.outputTokens(), 0);
+                credits.debit(accountId, workspaceId, job.id(), "SIMPLE");
+                jobs.markApplied(job.id(), List.of());
+            } else {
+                jobs.markFailed(job.id(), result.error());
+            }
+        } catch (Exception ex) {
+            transcript.setSummary(messageId, fallback);
+        }
+    }
+
+    private String accountOf(String workspaceId) {
+        try {
+            return jdbc.queryForObject("SELECT account_id FROM workspace WHERE id = ?", String.class, workspaceId);
+        } catch (Exception ex) {
+            return "";
+        }
+    }
+
+    private static List<String> mergeTags(List<String> tags, List<String> extra) {
+        List<String> out = new ArrayList<>();
+        if (tags != null) {
+            out.addAll(tags);
+        }
+        if (extra != null) {
+            for (String tag : extra) {
+                if (tag != null && !tag.isBlank() && !out.contains(tag)) {
+                    out.add(tag);
+                }
+            }
+        }
+        return out;
     }
 
     private void insertProblem(String workspaceId, String kind, String message, List<String> objectIds) {

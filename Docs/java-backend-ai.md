@@ -2,7 +2,7 @@
 
 How the **Java 25 API** must spend tokens so Ideate stays solvent. Local **PostgreSQL + Apache AGE + pgvector** is the memory. ChatGPT, Grok, Copilot, and **Ollama** are interchangeable inference. The model is never the store.
 
-Assemble uses the active talk path, workspace instructions, and a brief extract only when the brief is pinned. Per-turn provider/model/effort may be requested; the server may refuse. Compare runs N models on one snapshot and holds card writes until Keep. Search records `search_calls` and `documents_fetched` on the usage ledger. `/skill` injects a stored skill into the turn. Destructive talk archive from a tool lands in Review. Search keys stay in `.env`. Stack: [technology-stack.md](./technology-stack.md). Agents: [architecture.md](./architecture.md). Objects: [object-model.md](./object-model.md).
+Assemble uses the active talk path, workspace instructions, a path-scoped conversation cache, and a brief extract only when the brief is pinned. Per-turn provider/model/effort may be requested; the server may refuse. Compare runs N models on one snapshot, stores proposed tool calls, shows a preview list, and holds card writes until Keep. Optional compare policy writes `compare-candidate` cards from every column. A SIMPLE job writes `talk_summary`. Search records `search_calls` and `documents_fetched` on the usage ledger. `/skill` injects a stored skill into the turn. Destructive talk archive and instruction changes from a tool land in Review. Import BATCH extracts every imported turn into Review. Search keys stay in `.env`. Stack: [technology-stack.md](./technology-stack.md). Agents: [architecture.md](./architecture.md). Objects: [object-model.md](./object-model.md).
 
 ## Why this exists
 

@@ -237,6 +237,12 @@ public class TranscriptService {
         jdbc.update("UPDATE transcript_message SET compare_group_id = ? WHERE id = ?", groupId, messageId);
     }
 
+    public void setToolCalls(String messageId, String toolCallsJson, String proposedCardsJson) {
+        jdbc.update("""
+                UPDATE transcript_message SET tool_calls_json = ?, proposed_cards_json = ? WHERE id = ?
+                """, toolCallsJson, proposedCardsJson, messageId);
+    }
+
     public List<TranscriptMessage> listCompare(String workspaceId, String groupId) {
         return jdbc.query("""
                 SELECT * FROM transcript_message
@@ -359,6 +365,14 @@ public class TranscriptService {
         if (joins != null && joins.getArray() instanceof String[] strings) {
             joinIds = java.util.Arrays.asList(strings);
         }
+        String toolCalls = null;
+        String proposedCards = null;
+        try {
+            toolCalls = rs.getString("tool_calls_json");
+            proposedCards = rs.getString("proposed_cards_json");
+        } catch (Exception ignored) {
+            // columns added in 009
+        }
         return new TranscriptMessage(
                 rs.getString("id"),
                 rs.getString("workspace_id"),
@@ -382,7 +396,9 @@ public class TranscriptService {
                 rs.getBoolean("search_used"),
                 rs.getString("talk_summary"),
                 rs.getString("compare_group_id"),
-                joinIds
+                joinIds,
+                toolCalls,
+                proposedCards
         );
     }
 
@@ -406,12 +422,14 @@ public class TranscriptService {
             String parentId, String talkRootId, int siblingOrder, String pathStatus, String editedFromId,
             String provider, String modelId, String reasoningEffort, String jobClass,
             Integer contextTokensIn, Integer contextWindow, String reasoningText, boolean searchUsed,
-            String talkSummary, String compareGroupId, List<String> joinParentIds
+            String talkSummary, String compareGroupId, List<String> joinParentIds,
+            String toolCallsJson, String proposedCardsJson
     ) {
         public TranscriptMessage(String id, String workspaceId, String branchId, String role, String content,
                                  String mode, Instant createdAt) {
             this(id, workspaceId, branchId, role, content, mode, createdAt,
-                    null, null, 0, "active", null, null, null, null, null, null, null, null, false, null, null, List.of());
+                    null, null, 0, "active", null, null, null, null, null, null, null, null, false, null, null, List.of(),
+                    null, null);
         }
     }
 }

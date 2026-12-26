@@ -73,7 +73,7 @@ export class TalkMapComponent {
   readonly select = output<TranscriptMessage>();
   readonly cameraChange = output<{ x: number; y: number; scale: number }>();
   readonly merge = output<void>();
-  readonly showArchived = signal(true);
+  readonly showArchived = signal(false);
   readonly cardsOnly = signal(false);
   readonly model = initializeModel({ nodes: [], edges: [], metadata: { viewport: { x: 0, y: 0, scale: 1 } } });
   readonly nodeTemplates = (() => {

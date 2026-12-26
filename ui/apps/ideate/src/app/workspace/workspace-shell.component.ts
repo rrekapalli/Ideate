@@ -96,8 +96,8 @@ type EditorTab =
   | { kind: 'compare' }
   | { kind: 'document-preview'; title: string; markdown: string };
 
-type LeftTab = 'metrics' | 'objects' | 'documents' | 'branches' | 'reports' | 'talk';
-type RightTab = 'inspector' | 'insights';
+type LeftTab = 'objects' | 'documents' | 'branches' | 'reports' | 'talk';
+type RightTab = 'metrics' | 'inspector' | 'insights';
 type BottomTab = 'timeline' | 'review' | 'jobs' | 'problems';
 
 type InsightRow = {
@@ -189,8 +189,8 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   usage = signal<UsageRollup | null>(null);
   tabs = signal<EditorTab[]>([{ kind: 'chat' }, { kind: 'graph' }]);
   activeTab = signal(0);
-  rightOpen = signal(false);
-  rightTab = signal<RightTab>('inspector');
+  rightOpen = signal(true);
+  rightTab = signal<RightTab>('metrics');
   bottomOpen = signal(false);
   bottomTab = signal<BottomTab>('timeline');
   inspected = signal<IdeaObject | null>(null);
@@ -228,6 +228,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   reviseDraft = '';
   noteDraft = '';
   composerRows = 2;
+  composerExpanded = signal(false);
   commandQuery = '';
   searchType = '';
   searchCategory = '';
@@ -319,7 +320,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
 
   explorerTab(): LeftTab {
     const d = this.shell.leftDrawer();
-    return d === 'objects' || d === 'documents' || d === 'branches' || d === 'reports' || d === 'talk' ? d : 'metrics';
+    return d === 'objects' || d === 'documents' || d === 'branches' || d === 'reports' || d === 'talk' ? d : 'objects';
   }
 
   ngOnDestroy() {
@@ -1415,11 +1416,12 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
       case 'objects':
         return 'Objects';
       default:
-        return 'Metrics';
+        return 'Objects';
     }
   }
 
   rightTitle(): string {
+    if (this.rightTab() === 'metrics') return 'Metrics';
     if (this.rightTab() === 'insights') return 'Insights';
     return 'Inspector';
   }
@@ -2081,29 +2083,34 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     try {
       const raw = localStorage.getItem('ideate.chrome');
       if (!raw) {
-        this.shell.leftDrawer.set('metrics');
-        this.rightOpen.set(false);
-        this.rightTab.set('inspector');
+        this.shell.leftDrawer.set('objects');
+        this.rightOpen.set(true);
+        this.rightTab.set('metrics');
         return;
       }
       const v = JSON.parse(raw);
       if (typeof v.rightOpen === 'boolean') this.rightOpen.set(v.rightOpen);
-      if (v.leftDrawer === 'metrics' || v.leftDrawer === 'objects' || v.leftDrawer === 'documents' || v.leftDrawer === 'branches' || v.leftDrawer === 'reports' || v.leftDrawer === 'talk' || v.leftDrawer === null) {
-        this.shell.leftDrawer.set(v.leftDrawer);
-      } else if (v.leftOpen === true && (v.leftTab === 'metrics' || v.leftTab === 'objects' || v.leftTab === 'documents' || v.leftTab === 'branches' || v.leftTab === 'reports' || v.leftTab === 'talk')) {
-        this.shell.leftDrawer.set(v.leftTab);
+      const savedLeft = v.leftDrawer ?? (v.leftOpen === true ? v.leftTab : undefined);
+      const metricsWasLeft = savedLeft === 'metrics';
+      if (metricsWasLeft) {
+        this.shell.leftDrawer.set('objects');
+        this.rightOpen.set(true);
+        this.rightTab.set('metrics');
+      } else if (savedLeft === 'objects' || savedLeft === 'documents' || savedLeft === 'branches' || savedLeft === 'reports' || savedLeft === 'talk' || savedLeft === null) {
+        this.shell.leftDrawer.set(savedLeft);
       } else {
-        this.shell.leftDrawer.set('metrics');
+        this.shell.leftDrawer.set('objects');
       }
-      const rightTab = v.rightTab === 'timeline' || v.rightTab === 'outline' || v.rightTab === 'chat' ? 'inspector' : v.rightTab;
-      if (rightTab === 'inspector' || rightTab === 'insights') {
+      const rightTab = v.rightTab === 'timeline' || v.rightTab === 'outline' ? 'inspector' : v.rightTab;
+      if (!metricsWasLeft && (rightTab === 'metrics' || rightTab === 'inspector' || rightTab === 'insights')) {
         this.rightTab.set(rightTab);
       }
       if (v.rightTab === 'chat') {
-        this.rightOpen.set(false);
-        if (v.leftDrawer === 'objects' || v.leftDrawer == null) {
-          this.shell.leftDrawer.set('metrics');
-        }
+        this.rightTab.set('metrics');
+        this.rightOpen.set(true);
+      }
+      if (metricsWasLeft || v.rightTab === 'chat') {
+        this.persistChrome();
       }
     } catch {
       /* ignore */
@@ -2361,7 +2368,9 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   }
 
   toggleComposer() {
-    this.composerRows = this.composerRows > 2 ? 2 : 8;
+    const next = !this.composerExpanded();
+    this.composerExpanded.set(next);
+    this.composerRows = next ? 16 : 2;
   }
 
   private loadComposerDefaults() {
@@ -2498,6 +2507,10 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
 
   confirmArchive(id: string) {
     this.api.confirmArchive(this.workspaceId, id).subscribe(() => this.reloadAll());
+  }
+
+  confirmInstructions(id: string) {
+    this.api.confirmInstructions(this.workspaceId, id).subscribe(() => this.reloadAll());
   }
 
   compareEstimate(): string {

@@ -416,6 +416,18 @@ public class TalkApiController {
         jdbc.update("UPDATE graph_problem SET dismissed_at = now() WHERE id = ? AND workspace_id = ?", problemId, id);
     }
 
+    @PostMapping("/workspaces/{id}/problems/{problemId}/confirm-instructions")
+    public void confirmInstructions(@PathVariable String id, @PathVariable String problemId) {
+        workspaces.get(account(), id);
+        String message = jdbc.queryForObject(
+                "SELECT message FROM graph_problem WHERE id = ? AND workspace_id = ?", String.class, problemId, id);
+        String prefix = "Set workspace instructions? Confirm in Review.\n";
+        if (message != null && message.startsWith(prefix)) {
+            harness.setInstructions(id, message.substring(prefix.length()));
+        }
+        jdbc.update("UPDATE graph_problem SET dismissed_at = now() WHERE id = ? AND workspace_id = ?", problemId, id);
+    }
+
     private void recordTalkEvent(String workspaceId, String type, String messageId) {
         jdbc.update("""
                 INSERT INTO object_event (id, workspace_id, object_id, event_type, payload)

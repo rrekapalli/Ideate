@@ -284,6 +284,23 @@ $right-drawer-width: 320px;
   gap: 0.35rem;
 }
 
+.chat-page.composer-expanded {
+  position: relative;
+}
+
+.chat-page.composer-expanded .chat-page-composer {
+  position: absolute;
+  inset: 8% 7% 6%;
+  z-index: 6;
+  border: 1px solid var(--mt-surface-border);
+  box-shadow: 0 12px 40px color-mix(in srgb, #000 18%, transparent);
+}
+
+.chat-page.composer-expanded .chat-page-composer textarea {
+  flex: 1 1 auto;
+  min-height: 12rem;
+}
+
 .tabs button.tab-toggle {
   margin-left: auto;
   color: var(--mt-primary);

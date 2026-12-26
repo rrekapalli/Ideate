@@ -48,8 +48,8 @@ public class ConversationCacheService {
             credits.require(accountId, "SIMPLE");
             var job = jobs.enqueue(workspaceId, accountId, "SIMPLE", "explore", "cache", List.of());
             jobs.markRunning(job.id());
-            String previous = assembler.currentCache(workspaceId, branchId);
             var tail = transcript.assemblePath(workspaceId, branchId, throughTurnId);
+            String previous = assembler.currentCache(workspaceId, branchId, throughTurnId, tail);
             StringBuilder turns = new StringBuilder();
             for (var msg : tail) {
                 turns.append(msg.role()).append(": ").append(msg.content()).append('\n');
@@ -73,7 +73,8 @@ public class ConversationCacheService {
             jdbc.update("""
                     UPDATE conversation_cache SET status = 'superseded'
                     WHERE workspace_id = ? AND branch_id = ? AND status = 'current'
-                    """, workspaceId, branchId);
+                      AND (talk_tip_id IS NULL OR talk_tip_id = ?)
+                    """, workspaceId, branchId, throughTurnId);
             jdbc.update("""
                     INSERT INTO conversation_cache (id, workspace_id, branch_id, summary_text, covers_through_turn_id, generated_by, status, talk_tip_id)
                     VALUES (gen_random_uuid()::text, ?, ?, ?, ?, ?, 'current', ?)
