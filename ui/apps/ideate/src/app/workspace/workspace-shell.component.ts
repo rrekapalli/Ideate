@@ -2,7 +2,7 @@ import { Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, comp
 import { DomSanitizer, SafeResourceUrl, SafeUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { Subscription, forkJoin, of } from 'rxjs';
+import { Observable, Subscription, forkJoin, of, retry, timer } from 'rxjs';
 import { MtButtonComponent, MtCheckboxComponent, MtConfirm, MtDialogComponent, MtIconComponent, MtSelectComponent, type MtSelectOption } from '@ideate/ui';
 import {
   ATTACHMENT_ACCEPT,
@@ -166,6 +166,10 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
 
   workspace = signal<Workspace | null>(null);
   graph = signal<GraphSnapshot>({ nodes: [], edges: [] });
+  graphReady = signal(false);
+  graphError = signal('');
+  talkReady = signal(false);
+  loadError = signal('');
   transcript = signal<TranscriptMessage[]>([]);
   documents = signal<DocumentItem[]>([]);
   folders = signal<DocumentFolder[]>([]);
@@ -266,7 +270,19 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     this.subs.add(this.canvasBridge.inventorAction$.subscribe((ev) => this.onInventorAction(ev.object, ev.action)));
     this.subs.add(this.canvasBridge.explorerAction$.subscribe((ev) => this.onExplorerAction(ev.object, ev.action)));
     this.subs.add(this.canvasBridge.productAction$.subscribe((ev) => this.onProductAction(ev.object, ev.action)));
-    this.api.getWorkspace(this.workspaceId).subscribe({
+    this.openWorkspace(objectId);
+    this.subs.add(this.shell.searchSubmit.subscribe((q) => {
+      this.searchQuery = q;
+      this.runSearch();
+    }));
+    this.subs.add(this.shell.settingsClick.subscribe(() => this.toggleSettings()));
+  }
+
+  openWorkspace(objectId?: string | null) {
+    this.loadError.set('');
+    this.graphReady.set(false);
+    this.talkReady.set(false);
+    this.retryApi(this.api.getWorkspace(this.workspaceId)).subscribe({
       next: (res) => {
         this.workspace.set(res.workspace);
         this.mode = defaultChatMode(res.workspace.persona);
@@ -276,20 +292,23 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
         this.loadComposerDefaults();
         this.reloadAll(() => {
           if (objectId) {
-            this.api.getObject(this.workspaceId, objectId).subscribe((obj) => this.openObject(obj));
+            this.retryApi(this.api.getObject(this.workspaceId, objectId)).subscribe((obj) => this.openObject(obj));
           } else {
             this.restoreResume();
             this.restoreBuilderDraft();
           }
         });
       },
-      error: () => this.router.navigate(['/']),
+      error: () => this.loadError.set('Could not open this workspace. Retry after the API is reachable.'),
     });
-    this.subs.add(this.shell.searchSubmit.subscribe((q) => {
-      this.searchQuery = q;
-      this.runSearch();
-    }));
-    this.subs.add(this.shell.settingsClick.subscribe(() => this.toggleSettings()));
+  }
+
+  retryWorkspaceLoad() {
+    this.openWorkspace(this.route.snapshot.paramMap.get('objectId'));
+  }
+
+  private retryApi<T>(source: Observable<T>) {
+    return source.pipe(retry({ count: 3, delay: (_err, retryCount) => timer(350 * retryCount) }));
   }
 
   explorerOpen(): boolean {
@@ -373,12 +392,22 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
 
   reloadAll(after?: () => void) {
     const branchId = this.activeBranchId() ?? undefined;
-    this.api.graph(this.workspaceId, branchId).subscribe((g) => {
-      this.graph.set(g);
-      after?.();
+    this.graphReady.set(false);
+    this.graphError.set('');
+    this.retryApi(this.api.graph(this.workspaceId, branchId)).subscribe({
+      next: (g) => {
+        this.graph.set(g);
+        this.graphReady.set(true);
+        after?.();
+      },
+      error: () => {
+        this.graphError.set('Could not load the graph.');
+        this.graphReady.set(true);
+        after?.();
+      },
     });
     this.refreshTalk();
-    this.api.getWorkspace(this.workspaceId).subscribe((res) => {
+    this.retryApi(this.api.getWorkspace(this.workspaceId)).subscribe((res) => {
       this.workspace.set(res.workspace);
       this.branches.set(res.branches ?? []);
       this.pushShell();
@@ -2076,29 +2105,40 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
 
   refreshTalk() {
     const branchId = this.activeBranchId() ?? undefined;
-    this.api.talkRoots(this.workspaceId, branchId).subscribe((roots) => {
-      this.talkRoots.set(roots);
-      const root = roots.find((r) => r.id === this.talkRootId()) ?? roots[0];
-      if (root) {
-        this.talkRootId.set(root.id);
-        if (!this.talkTipId() && root.activeTipId) {
-          this.talkTipId.set(root.activeTipId);
+    this.talkReady.set(false);
+    this.retryApi(this.api.talkRoots(this.workspaceId, branchId)).subscribe({
+      next: (roots) => {
+        this.talkRoots.set(roots);
+        const root = roots.find((r) => r.id === this.talkRootId()) ?? roots[0];
+        if (root) {
+          this.talkRootId.set(root.id);
+          if (!this.talkTipId() && root.activeTipId) {
+            this.talkTipId.set(root.activeTipId);
+          }
         }
-      }
-      this.api.transcript(this.workspaceId, branchId, this.talkRootId() ?? undefined, this.talkTipId() ?? undefined)
-        .subscribe((t) => {
-          this.transcript.set(t);
-          const tip = t.at(-1)?.id ?? this.talkTipId();
-          if (tip) this.talkTipId.set(tip);
-          this.persistTalkResume();
-          this.loadCitations(t);
-          this.scrollChat();
-        });
-      this.api.talkTree(this.workspaceId, branchId, this.talkRootId() ?? undefined, true)
-        .subscribe((tree) => this.talkTree.set(tree));
+        this.retryApi(this.api.transcript(this.workspaceId, branchId, this.talkRootId() ?? undefined, this.talkTipId() ?? undefined))
+          .subscribe({
+            next: (t) => {
+              this.transcript.set(t);
+              const tip = t.at(-1)?.id ?? this.talkTipId();
+              if (tip) this.talkTipId.set(tip);
+              this.persistTalkResume();
+              this.loadCitations(t);
+              this.scrollChat();
+              this.talkReady.set(true);
+            },
+            error: () => this.talkReady.set(true),
+          });
+        this.retryApi(this.api.talkTree(this.workspaceId, branchId, this.talkRootId() ?? undefined, true))
+          .subscribe({
+            next: (tree) => this.talkTree.set(tree),
+            error: () => this.talkTree.set([]),
+          });
+      },
+      error: () => this.talkReady.set(true),
     });
-    this.api.annotations(this.workspaceId).subscribe((a) => this.annotations.set(a));
-    this.api.brief(this.workspaceId, branchId).subscribe((b) => {
+    this.retryApi(this.api.annotations(this.workspaceId)).subscribe((a) => this.annotations.set(a));
+    this.retryApi(this.api.brief(this.workspaceId, branchId)).subscribe((b) => {
       this.brief.set(b?.id ? b : null);
       this.briefPinned.set(!!b?.pinned);
     });

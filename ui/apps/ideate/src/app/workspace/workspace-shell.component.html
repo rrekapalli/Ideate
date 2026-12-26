@@ -4,6 +4,12 @@
   [style.--ideate-left-drawer.px]="shell.leftDrawerWidth()"
   [style.--ideate-right-drawer.px]="shell.rightDrawerWidth()"
 >
+  @if (loadError()) {
+    <div class="load-banner mt-state" role="alert">
+      <p>{{ loadError() }}</p>
+      <mt-button size="sm" label="Retry" (clicked)="retryWorkspaceLoad()" />
+    </div>
+  }
   @if (explorerOpen()) {
     <aside class="filter-drawer explorer-drawer" aria-label="Explorer drawer">
       <div class="filter-drawer-header">
@@ -15,6 +21,7 @@
           @case ('objects') {
             <ideate-objects-tree
               [nodes]="graph().nodes"
+              [loading]="!graphReady()"
               [name]="workspace()?.name ?? ''"
               [persona]="workspace()?.persona ?? ''"
               [kind]="'workspace'"
@@ -52,6 +59,7 @@
             <ideate-talk-tree
               [roots]="talkRoots()"
               [messages]="talkTree()"
+              [loading]="!talkReady()"
               [activeRootId]="talkRootId()"
               [tipId]="talkTipId()"
               (pick)="openTalkNode($event)"
@@ -151,6 +159,9 @@
             <ideate-graph-canvas
               #canvas
               [snapshot]="graph()"
+              [loading]="!graphReady()"
+              [loadError]="graphError()"
+              (retry)="reloadAll()"
               (open)="openObject($event)"
               (typeChange)="changeType($event.object, $event.type)"
               (newNode)="promptNewNode($event)"
@@ -200,6 +211,7 @@
         } @else if (tab.kind === 'talk') {
           <ideate-talk-map
             [messages]="talkTree()"
+            [loading]="!talkReady()"
             [pathIds]="pathIds()"
             [cards]="graph().nodes"
             [camera]="talkMapCamera()"

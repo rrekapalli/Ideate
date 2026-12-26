@@ -42,7 +42,18 @@ const LAYOUT_STORE = 'ideate.graphLayout.v3';
   providers: [provideNgDiagram()],
   template: `
     <div class="wrap">
-      @if (snapshot().nodes.length === 0) {
+      @if (loading()) {
+        <div class="empty mt-state">
+          <h3>Loading graph</h3>
+          <p>Fetching cards for this workspace.</p>
+        </div>
+      } @else if (loadError()) {
+        <div class="empty mt-state retryable">
+          <h3>Graph unavailable</h3>
+          <p>{{ loadError() }}</p>
+          <mt-button size="sm" label="Retry" (clicked)="retry.emit()" />
+        </div>
+      } @else if (snapshot().nodes.length === 0) {
         <div class="empty mt-state">
           <h3>Empty graph</h3>
           <p>Talk in Chat. Cards appear here as the conversation grows.</p>
@@ -87,6 +98,7 @@ const LAYOUT_STORE = 'ideate.graphLayout.v3';
   styles: `
     :host, .wrap { display: block; height: 100%; position: relative; overflow: hidden; }
     .empty { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+    .empty.retryable { pointer-events: auto; }
     .empty h3 { font-size: 1rem; }
     ng-diagram {
       display: block; height: 100%;
@@ -209,6 +221,9 @@ export class GraphCanvasComponent implements OnDestroy {
   private fitGuardUntil = 0;
 
   readonly snapshot = input.required<GraphSnapshot>();
+  readonly loading = input(false);
+  readonly loadError = input('');
+  readonly retry = output<void>();
   readonly open = output<IdeaObject>();
   readonly typeChange = output<{ object: IdeaObject; type: string }>();
   readonly newNode = output<IdeaObject>();

@@ -19,6 +19,20 @@ $right-drawer-width: 320px;
   isolation: isolate;
 }
 
+.load-banner {
+  position: absolute;
+  top: 0.6rem;
+  left: 50%;
+  z-index: 8;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.7rem;
+  background: var(--mt-surface, #fff);
+  border: 1px solid var(--mt-border, #d0d4dc);
+}
+
 .nav-bar {
   position: absolute;
   top: 0;

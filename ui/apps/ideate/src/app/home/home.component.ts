@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MtButtonComponent, MtConfirm, MtIconComponent, MtTableComponent } from '@ideate/ui';
 import { IdeateApi, PERSONAS, Persona, WorkspaceSummary, lookupLabel, personaIcon } from '@ideate/api-client';
-import { catchError, forkJoin, of, switchMap } from 'rxjs';
+import { catchError, forkJoin, of, retry, switchMap, timer } from 'rxjs';
 import { ShellContextService } from '../core/shell/shell-context.service';
 import { ImportWizardComponent } from './import-wizard.component';
 import { RouterLink } from '@angular/router';
@@ -31,6 +31,7 @@ import { RouterLink } from '@angular/router';
 
           @if (error()) {
             <p class="err">{{ error() }}</p>
+            <mt-button size="sm" variant="outlined" label="Retry" (clicked)="reload()" />
           }
 
           @if (importOpen()) {
@@ -392,8 +393,9 @@ export class HomeComponent {
   }
 
   reload(): void {
+    this.error.set('');
     forkJoin({
-      rows: this.api.dashboard(),
+      rows: this.api.dashboard().pipe(retry({ count: 3, delay: (_err, retryCount) => timer(350 * retryCount) })),
       credits: this.api.credits().pipe(
         catchError(() => of({ accountId: '', plan: '', balance: 0 })),
       ),
@@ -404,7 +406,8 @@ export class HomeComponent {
         this.shell.credits.set(credits.balance);
         this.shell.usageMinor.set(rows.reduce((n, w) => n + w.usageMinor, 0));
         this.error.set('');
-        this.api.clusters().subscribe((c) => this.clusters.set(c));
+        this.api.clusters().pipe(retry({ count: 2, delay: (_err, retryCount) => timer(350 * retryCount) }))
+          .subscribe((c) => this.clusters.set(c));
       },
       error: (err) => this.error.set(err?.error?.error ?? 'Could not load workspaces.'),
     });

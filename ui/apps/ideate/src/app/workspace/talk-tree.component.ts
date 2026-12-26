@@ -14,7 +14,9 @@ import { TalkRoot, TranscriptMessage } from '@ideate/api-client';
         }
         <button type="button" class="root add" (click)="newRoot.emit()">New talk</button>
       </div>
-      @if (rows().length === 0) {
+      @if (loading()) {
+        <p class="muted">Loading talk…</p>
+      } @else if (rows().length === 0) {
         <p class="muted">No messages on this talk yet.</p>
       }
       <ul>
@@ -60,6 +62,7 @@ import { TalkRoot, TranscriptMessage } from '@ideate/api-client';
 export class TalkTreeComponent {
   readonly roots = input<TalkRoot[]>([]);
   readonly messages = input<TranscriptMessage[]>([]);
+  readonly loading = input(false);
   readonly activeRootId = input<string | null>(null);
   readonly tipId = input<string | null>(null);
   readonly pick = output<TranscriptMessage>();

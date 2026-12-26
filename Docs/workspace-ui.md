@@ -56,7 +56,7 @@ Account **Profile** (`/profile`) is the canonical appearance surface: color mode
 
 New surfaces use `--mt-*` and `--ideate-*` tokens, empty/loading/error states, 48px icon hits, `--mt-primary` focus rings, and 120–180ms motion that honors `prefers-reduced-motion`. Chat shows distinct bubbles, model chips, citation chips, annotation marks, and Thinking with elapsed time. Talk-map nodes stay quieter than idea cards.
 
-On first open, the Objects drawer and Chat drawer are both open. The persona question strip stays collapsed to one line so the canvas remains the page. Auto-zoom keeps cards readable; Fit still shows the whole graph.
+On first open, the Objects drawer and Chat drawer are both open. The persona question strip stays collapsed to one line so the canvas remains the page. Auto-zoom keeps cards readable; Fit still shows the whole graph. Workspace and Home retry a failed API load and show Loading graph or Loading talk until the first snapshot arrives. A failed open stays on the workspace with Retry instead of bouncing Home.
 
 ## Drawers (left and right)
 

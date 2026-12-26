@@ -79,7 +79,9 @@ type TreeRow =
           </button>
         }
       }
-      @if (groups().length === 0) {
+      @if (loading()) {
+        <p class="muted">Loading cards…</p>
+      } @else if (groups().length === 0) {
         <p class="muted">Empty graph. Talk in Chat to grow the first cards.</p>
       }
     </div>
@@ -288,6 +290,7 @@ type TreeRow =
 })
 export class ObjectsTreeComponent {
   readonly nodes = input.required<IdeaObject[]>();
+  readonly loading = input(false);
   readonly name = input('');
   readonly persona = input('');
   readonly kind = input('workspace');

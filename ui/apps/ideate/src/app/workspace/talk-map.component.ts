@@ -22,7 +22,12 @@ import { TalkMapNodeComponent } from './talk-map-node.component';
   providers: [provideNgDiagram()],
   template: `
     <div class="wrap talk-map">
-      @if (messages().length === 0) {
+      @if (loading()) {
+        <div class="empty mt-state">
+          <h3>Loading talk map</h3>
+          <p>Fetching the talk tree for this branch.</p>
+        </div>
+      } @else if (messages().length === 0) {
         <div class="empty mt-state">
           <h3>No talk tree yet</h3>
           <p>Send a message in Chat. Forks appear here as sibling branches.</p>
@@ -61,6 +66,7 @@ export class TalkMapComponent {
   private readonly models = inject(NgDiagramModelService);
   private readonly viewport = inject(NgDiagramViewportService);
   readonly messages = input<TranscriptMessage[]>([]);
+  readonly loading = input(false);
   readonly pathIds = input<string[]>([]);
   readonly cards = input<IdeaObject[]>([]);
   readonly camera = input<{ x: number; y: number; scale: number } | null>(null);
