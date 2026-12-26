@@ -210,10 +210,12 @@
         } @else if (tab.kind === 'brief') {
           <ideate-brief-page
             [brief]="brief()"
+            [cards]="graph().nodes"
             [pinned]="briefPinned()"
             (refresh)="refreshBrief()"
             (pin)="pinBrief($event)"
             (capture)="captureSelection()"
+            (openCard)="openObject($event)"
           />
         } @else if (tab.kind === 'compare') {
           <ideate-compare-page

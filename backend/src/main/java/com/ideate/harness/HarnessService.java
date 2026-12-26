@@ -149,8 +149,20 @@ public class HarnessService {
             return;
         }
         saveSkill(workspaceId, "Claim check", "Before a report, list unsupported claims and missing citations.", true);
-        if ("student".equalsIgnoreCase(persona)) {
-            saveSkill(workspaceId, "Misconception write-up", "Name the prior belief, the challenge, and the revised concept.", true);
+        String lens = persona == null ? "" : persona.toLowerCase();
+        switch (lens) {
+            case "student" -> saveSkill(workspaceId, "Misconception write-up",
+                    "Name the prior belief, the challenge, and the revised concept.", true);
+            case "researcher" -> saveSkill(workspaceId, "Evidence trail",
+                    "For each claim, name the source, the confidence, and what would falsify it.", true);
+            case "inventor" -> saveSkill(workspaceId, "Failure modes",
+                    "List how the design can fail, the test that would catch it, and the fallback.", true);
+            case "analyst" -> saveSkill(workspaceId, "Decision replay",
+                    "Restate the decision, the alternatives, and the reasons that still hold.", true);
+            case "explorer" -> saveSkill(workspaceId, "Open questions",
+                    "Keep speculation tagged. List unknowns and the next observation that would shrink them.", true);
+            default -> {
+            }
         }
     }
 

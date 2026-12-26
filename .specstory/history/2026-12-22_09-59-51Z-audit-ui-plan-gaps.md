@@ -2141,23 +2141,14 @@ _**Agent (composer-2.5)**_
 
 _**Agent (composer-2.5)**_
 
-<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
-<summary>Tool use: **read_file_v2** • Read file: </summary>
-
-</details></tool-use>
-
-_**Agent (composer-2.5)**_
-
-<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
-<summary>Tool use: **ripgrep_raw_search**</summary>
-Status: **loading**
-
-</details></tool-use>
+<think><details><summary>Thought Process</summary>
+Let me read restoreBuilderDraft fully and composerPlaceholder from persona file
+</details></think>
 
 _**Agent (composer-2.5)**_
 
 <tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
-<summary>Tool use: **read_file_v2** • Read file: </summary>
+<summary>Tool use: **read_file_v2** • Read file: d:\Code\Personal\Ideate\ui\apps\ideate\src\app\workspace\workspace-shell.component.ts</summary>
 
 </details></tool-use>
 
@@ -2165,108 +2156,959 @@ _**Agent (composer-2.5)**_
 
 <tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
 <summary>Tool use: **ripgrep_raw_search**</summary>
-Status: **loading**
 
-</details></tool-use>
+Parameters:
 
-_**Agent (composer-2.5)**_
+```json
+{
+  "caseInsensitive": false,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui\\apps\\ideate",
+  "pattern": "function composerPlaceholder|composerPlaceholder"
+}
+```
+Additional data:
 
-<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
-<summary>Tool use: **ripgrep_raw_search**</summary>
-Status: **loading**
-
-</details></tool-use>
-
-_**Agent (composer-2.5)**_
-
-<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
-<summary>Tool use: **read_file_v2** • Read file: </summary>
-
-</details></tool-use>
-
-_**Agent (composer-2.5)**_
-
-<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
-<summary>Tool use: **ripgrep_raw_search**</summary>
-Status: **loading**
-
-</details></tool-use>
-
-_**Agent (composer-2.5)**_
-
-<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
-<summary>Tool use: **ripgrep_raw_search**</summary>
-Status: **loading**
-
-</details></tool-use>
-
-_**Agent (composer-2.5)**_
-
-<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
-<summary>Tool use: **ripgrep_raw_search**</summary>
-Status: **loading**
-
-</details></tool-use>
-
-_**Agent (composer-2.5)**_
-
-<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
-<summary>Tool use: **ripgrep_raw_search**</summary>
-Status: **loading**
-
-</details></tool-use>
-
-_**Agent (composer-2.5)**_
-
-<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
-<summary>Tool use: **ripgrep_raw_search**</summary>
-Status: **loading**
-
-</details></tool-use>
-
-_**Agent (composer-2.5)**_
-
-<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
-<summary>Tool use: **ripgrep_raw_search**</summary>
-Status: **loading**
-
-</details></tool-use>
-
-_**Agent (composer-2.5)**_
-
-<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
-<summary>Tool use: **ripgrep_raw_search**</summary>
-Status: **loading**
-
-</details></tool-use>
-
-_**Agent (composer-2.5)**_
-
-<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
-<summary>Tool use: **ripgrep_raw_search**</summary>
-Status: **loading**
-
-</details></tool-use>
-
-_**Agent (composer-2.5)**_
-
-<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
-<summary>Tool use: **ripgrep_raw_search**</summary>
-Status: **loading**
-
-</details></tool-use>
-
-_**Agent (composer-2.5)**_
-
-<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
-<summary>Tool use: **ripgrep_raw_search**</summary>
-Status: **loading**
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui\\apps\\ideate",
+  "pattern": "function composerPlaceholder|composerPlaceholder",
+  "topFiles": [
+    {
+      "matchCount": 2,
+      "uri": "ui\\apps\\ideate\\src\\app\\workspace\\workspace-shell.component.ts"
+    },
+    {
+      "matchCount": 1,
+      "uri": "ui\\apps\\ideate\\src\\app\\workspace\\workspace-shell.component.html"
+    },
+    {
+      "matchCount": 1,
+      "uri": "ui\\apps\\ideate\\src\\app\\persona\\persona-lens.ts"
+    },
+    {
+      "matchCount": 4,
+      "uri": "ui\\apps\\ideate\\src\\app\\persona\\persona-lens.spec.ts"
+    }
+  ],
+  "totalFiles": 4,
+  "totalMatches": 8
+}
+```
+Status: **completed**
 
 </details></tool-use>
 
 _**Agent (composer-2.5)**_
 
 <tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
-<summary>Tool use: **read_file_v2** • Read file: </summary>
+<summary>Tool use: **read_file_v2** • Read file: d:\Code\Personal\Ideate\ui\apps\ideate\src\app\core\footer\app-footer.component.ts</summary>
 
 </details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<think><details><summary>Thought Process</summary>
+I have enough for a structured audit.
+
+Home continue cards are complete.
+
+Center tabs active states are inconsistent between pinned tabs and quick buttons.
+
+Graph bubbles context window is only available in the inspector.
+
+Compare page estimate is not wired from the parent.
+
+User system prompt instructions are missing from the profile; the account section has provider, model, and effort but no instructions text.
+
+Import wizard lists threads without per-thread checkboxes for confirmation or clustering.
+
+Talk tree uses a flat path list instead of a hierarchical structure.
+
+Keyboard arrow navigation is only active on the Talk center tab, not the chat rail.
+
+The Ctrl+Shift+F shortcut is referenced in workspace-ui but not implemented.
+</details></think>
+
+_**Agent (composer-2.5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
+<summary>Tool use: **ripgrep_raw_search**</summary>
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": true,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui\\apps\\ideate",
+  "pattern": "Shift\\+F|shiftKey.*f"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui\\apps\\ideate",
+  "pattern": "Shift\\+F|shiftKey.*f",
+  "topFiles": [],
+  "totalFiles": 0,
+  "totalMatches": 0
+}
+```
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
+<summary>Tool use: **ripgrep_raw_search**</summary>
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": false,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui\\apps\\ideate",
+  "pattern": "pathIds|pathCrumb|ancestorPath"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui\\apps\\ideate",
+  "pattern": "pathIds|pathCrumb|ancestorPath",
+  "topFiles": [
+    {
+      "matchCount": 6,
+      "uri": "ui\\apps\\ideate\\src\\app\\workspace\\workspace-shell.component.ts"
+    },
+    {
+      "matchCount": 3,
+      "uri": "ui\\apps\\ideate\\src\\app\\workspace\\workspace-shell.component.html"
+    },
+    {
+      "matchCount": 4,
+      "uri": "ui\\apps\\ideate\\src\\app\\workspace\\talk-map.component.ts"
+    },
+    {
+      "matchCount": 1,
+      "uri": "ui\\apps\\ideate\\src\\app\\workspace\\chat-context.ts"
+    },
+    {
+      "matchCount": 3,
+      "uri": "ui\\apps\\ideate\\src\\app\\workspace\\chat-context.spec.ts"
+    }
+  ],
+  "totalFiles": 5,
+  "totalMatches": 17
+}
+```
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: d:\Code\Personal\Ideate\Docs\proposals\ideate-knowtree-galileo-superset.md</summary>
+
+</details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<think><details><summary>Thought Process</summary>
+Key gaps from F-02, F-03, F-04:
+
+Talk map lacks archived toggles, card-only path toggles, and a minimap.
+
+Talk map keyboard navigation is only linear walk, not tree traversal. The branch composer placeholder is missing. Edit-as-sibling uses a native prompt instead of proper UI. Sibling reordering lacks a UI. Archived counts are absent from the left talk rail. F-04 revision chips need grep for edited_from
+</details></think>
+
+_**Agent (composer-2.5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
+<summary>Tool use: **ripgrep_raw_search**</summary>
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": false,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui",
+  "pattern": "edited_from|editedFrom|revision"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui",
+  "pattern": "edited_from|editedFrom|revision",
+  "topFiles": [
+    {
+      "matchCount": 1,
+      "uri": "ui\\libs\\ideate-api-client\\src\\lib\\models.ts"
+    },
+    {
+      "matchCount": 1,
+      "uri": "ui\\libs\\ideate-api-client\\src\\lib\\ideate-api.ts"
+    }
+  ],
+  "totalFiles": 2,
+  "totalMatches": 2
+}
+```
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
+<summary>Tool use: **ripgrep_raw_search**</summary>
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": true,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui",
+  "pattern": "show archived|minted cards|card-only"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui",
+  "pattern": "show archived|minted cards|card-only",
+  "topFiles": [],
+  "totalFiles": 0,
+  "totalMatches": 0
+}
+```
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
+<summary>Tool use: **ripgrep_raw_search**</summary>
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": false,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui\\apps\\ideate\\src\\app\\profile",
+  "pattern": "userOverrides|instructions"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui\\apps\\ideate\\src\\app\\profile",
+  "pattern": "userOverrides|instructions",
+  "topFiles": [],
+  "totalFiles": 0,
+  "totalMatches": 0
+}
+```
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<think><details><summary>Thought Process</summary>
+editedFromId in model but not shown in UI - gap
+
+Checking capture type picker, highlight capture UX, and workspace import from workspace shell.
+</details></think>
+
+_**Agent (composer-2.5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
+<summary>Tool use: **ripgrep_raw_search**</summary>
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": false,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui\\apps\\ideate\\src\\app\\workspace",
+  "pattern": "captureSelection|Import"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui\\apps\\ideate\\src\\app\\workspace",
+  "pattern": "captureSelection|Import",
+  "topFiles": [
+    {
+      "matchCount": 1,
+      "uri": "ui\\apps\\ideate\\src\\app\\workspace\\workspace-shell.component.ts"
+    },
+    {
+      "matchCount": 4,
+      "uri": "ui\\apps\\ideate\\src\\app\\workspace\\workspace-shell.component.html"
+    }
+  ],
+  "totalFiles": 2,
+  "totalMatches": 5
+}
+```
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
+<summary>Tool use: **ripgrep_raw_search**</summary>
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": false,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui\\apps\\ideate\\src\\app\\home",
+  "pattern": "loading|skeleton|mt-state"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui\\apps\\ideate\\src\\app\\home",
+  "pattern": "loading|skeleton|mt-state",
+  "topFiles": [],
+  "totalFiles": 0,
+  "totalMatches": 0
+}
+```
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
+<summary>Tool use: **ripgrep_raw_search**</summary>
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": false,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui\\apps\\ideate\\src\\app\\workspace\\workspace-shell.component.ts",
+  "pattern": "centerKinds|activeCenter"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui\\apps\\ideate\\src\\app\\workspace\\workspace-shell.component.ts",
+  "pattern": "centerKinds|activeCenter",
+  "topFiles": [
+    {
+      "matchCount": 5,
+      "uri": "ui\\apps\\ideate\\src\\app\\workspace\\workspace-shell.component.ts"
+    }
+  ],
+  "totalFiles": 1,
+  "totalMatches": 5
+}
+```
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<think><details><summary>Thought Process</summary>
+Home has busy state but no skeleton loading for table - polish gap minor
+
+Object page capture emits capture events.
+
+Profile core is done. Polish gaps remain: profile link min-height is 2.2rem instead of 48px, and the user system prompt is only in workspace settings.
+
+Home areas are largely complete. Import, clusters, Prompt Builder, and continue cards are all present.
+
+Home gaps include missing per-thread import clustering confirmation, cluster rename and delete, and continue cards lacking talk tips.
+
+Talk, Brief, and Compare tabs are fully implemented. The left rail Talk is also done.
+
+Chat chrome is partial. Path crumbs are not clickable per turn. Branch buttons are absent on map nodes. Revision chips for edits are missing. The composer placeholder for continue is absent. The context meter on bubbles is not in chat meta.
+
+Composer is partial. Model, effort, search, export, builder, and compare are present. Credit estimates appear only on compare confirm, not in the composer footer.
+
+Compare models input is raw. Normal sends lack a pre-send credit estimate.
+
+Talk map and keyboard shortcuts are partial. The map is done, but the tree explorer is a flat list rather than a hierarchical tree. Arrows on the talk tab are linear only, not parent-child or sibling. Ctrl+Shift+B
+</details></think>
+
+_**Agent (composer-2.5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
+<summary>Tool use: **ripgrep_raw_search**</summary>
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": false,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui\\apps\\ideate\\src\\app\\workspace\\settings-page.component.ts",
+  "pattern": "enabled|deleteWatch|deleteSkill"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui\\apps\\ideate\\src\\app\\workspace\\settings-page.component.ts",
+  "pattern": "enabled|deleteWatch|deleteSkill",
+  "topFiles": [],
+  "totalFiles": 0,
+  "totalMatches": 0
+}
+```
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
+<summary>Tool use: **ripgrep_raw_search**</summary>
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": false,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui\\libs\\ideate-api-client",
+  "pattern": "saveSkill|deleteSkill|deleteWatch"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui\\libs\\ideate-api-client",
+  "pattern": "saveSkill|deleteSkill|deleteWatch",
+  "topFiles": [
+    {
+      "matchCount": 1,
+      "uri": "ui\\libs\\ideate-api-client\\src\\lib\\ideate-api.ts"
+    }
+  ],
+  "totalFiles": 1,
+  "totalMatches": 1
+}
+```
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<think><details><summary>Thought Process</summary>
+Skills API supports enabled but UI doesn't show toggle or delete watches
+</details></think>
+
+_**Agent (composer-2.5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
+<summary>Tool use: **ripgrep_raw_search**</summary>
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": false,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui\\libs\\ideate-api-client\\src\\lib\\ideate-api.ts",
+  "pattern": "watch|Watch"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui\\libs\\ideate-api-client\\src\\lib\\ideate-api.ts",
+  "pattern": "watch|Watch",
+  "topFiles": [
+    {
+      "matchCount": 7,
+      "uri": "ui\\libs\\ideate-api-client\\src\\lib\\ideate-api.ts"
+    }
+  ],
+  "totalFiles": 1,
+  "totalMatches": 7
+}
+```
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<think><details><summary>Thought Process</summary>
+No delete watch API in client - UI gap
+
+Brief page lacks UI for editing userOverridesJson.
+
+Import wizard lacks per-thread deselect and clustering UX beyond list view.
+
+Problems tab has no empty state.
+
+PWA service worker recovery is implemented and marked DONE with file paths.
+
+mt-glass coverage is partial: bottom-panel, chat bubbles, graph cards, and workspace tabs are not frosted glass.
+
+Capture UI lacks a type picker and floating text-selection capture beyond the button.
+
+Annotation UI lacks buttons beyond the strike pin highlight.
+
+Strike line-through on chat bubbles is implemented.
+
+Citation chips are implemented.
+
+Compare page estimate input is not passed from workspace-shell; it defaults to 2 NORMAL turns.
+</details></think>
+
+_**Agent (composer-2.5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
+<summary>Tool use: **ripgrep_raw_search**</summary>
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": false,
+  "contextAfter": 5,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui\\apps\\ideate\\src\\app\\workspace\\workspace-shell.component.html",
+  "pattern": "ideate-compare-page"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "path": "d:\\Code\\Personal\\Ideate\\ui\\apps\\ideate\\src\\app\\workspace\\workspace-shell.component.html",
+  "pattern": "ideate-compare-page",
+  "topFiles": [
+    {
+      "matchCount": 6,
+      "uri": "ui\\apps\\ideate\\src\\app\\workspace\\workspace-shell.component.html"
+    }
+  ],
+  "totalFiles": 1,
+  "totalMatches": 1
+}
+```
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<think><details><summary>Thought Process</summary>
+estimate not bound - gap
+
+Resume talk tip - restoreTalkResume restores talkRootId, talkTipId, center tabs, camera - DONE
+
+Talk tip persistence on open via setTalkTip API is DONE.
+
+Center tab buttons Talk/Brief/Compare lack active state when their corresponding tabs are open. This is a polish gap.
+</details></think>
+
+_**Agent (composer-2.5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: d:\Code\Personal\Ideate\ui\apps\ideate\src\app\workspace\workspace-shell.component.html</summary>
+
+</details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<think><details><summary>Thought Process</summary>
+Duplicate tab buttons always show (even when tab already open) - UX gap
+
+Compiling the full structured gap report.
+</details></think>
+
+_**Agent (composer-2.5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="update_current_step"><details>
+<summary>Tool use: **update_current_step**</summary>
+An unknown error occurred
+</details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<think><details><summary>Thought Process</summary>
+Deliver structured report to parent agent / user with absolute paths
+</details></think>
+
+_**Agent (composer-2.5)**_
+
+# Ideate Angular UI vs KnowTree/Galileo superset plan
+
+**References:** `d:\Code\Personal\Ideate\Docs\proposals\ideate-knowtree-galileo-superset.md`, `d:\Code\Personal\Ideate\Docs\workspace-ui.md`
+
+---
+
+## Summary matrix
+
+| Area | Status |
+|------|--------|
+| Profile / frosted glass / header Profile | **PARTIAL** |
+| Home (import, clusters, Prompt Builder, continue) | **PARTIAL** |
+| Center Talk/Brief/Compare + left rail Talk | **DONE** |
+| Chat chrome (actions, crumb, root switcher) | **PARTIAL** |
+| Composer (model, effort, tools, credits) | **PARTIAL** |
+| Talk map / tree / keyboard shortcuts | **PARTIAL** |
+| Command palettes (Ctrl+P / Ctrl+Shift+P) | **PARTIAL** |
+| Settings (AI, instructions, skills, watches, compare, export) | **PARTIAL** |
+| Brief / Compare / import wizard / capture | **PARTIAL** |
+| Problems dismiss / resume talk | **PARTIAL** |
+| `mt-glass.scss` coverage | **PARTIAL** |
+| Citations / annotations / strike | **PARTIAL** |
+| PWA service worker cache handling | **DONE** |
+
+---
+
+## 1. Profile / `/profile`, frosted glass, header Profile
+
+**PARTIAL**
+
+| Implemented | Paths |
+|-------------|--------|
+| Route `/profile` | `d:\Code\Personal\Ideate\ui\apps\ideate\src\app\app.routes.ts` |
+| Profile page: appearance, account, defaults, account zip | `d:\Code\Personal\Ideate\ui\apps\ideate\src\app\profile\profile-page.component.ts` |
+| Frosted glass toggle + tokens | `d:\Code\Personal\Ideate\ui\apps\ideate\src\app\core\theme\appearance-theme-controls.component.ts`, `d:\Code\Personal\Ideate\ui\libs\ideate-ui\src\theme\apply-appearance.ts`, `d:\Code\Personal\Ideate\ui\apps\ideate\src\theme\ideate-design-tokens.scss` |
+| Header **Profile** link (workspace + home) | `d:\Code\Personal\Ideate\ui\apps\ideate\src\app\core\header\app-header.component.ts` |
+| Home **Profile** link | `d:\Code\Personal\Ideate\ui\apps\ideate\src\app\home\home.component.ts` |
+| Settings → Appearance shortcut | `d:\Code\Personal\Ideate\ui\apps\ideate\src\app\workspace\settings-page.component.ts` (Appearance tab) |
+
+**Gaps**
+- No account-level **user system prompt / instructions** on Profile (only workspace Instructions in Settings).
+- Profile defaults: effort is `localStorage` only; not wired to turn API like workspace overrides.
+- Polish: Profile link `min-height: 2.2rem` (`app-header.component.ts` styles), below **48px** polish bar in `workspace-ui.md`.
+
+---
+
+## 2. Home: Import chat, clusters, Prompt Builder, continue cards
+
+**PARTIAL**
+
+| Implemented | Paths |
+|-------------|--------|
+| Import chat + wizard (sources, propose, confirm) | `d:\Code\Personal\Ideate\ui\apps\ideate\src\app\home\home.component.ts`, `d:\Code\Personal\Ideate\ui\apps\ideate\src\app\home\import-wizard.component.ts` |
+| Clusters: filter chips, table assign, new folder | `d:\Code\Personal\Ideate\ui\apps\ideate\src\app\home\home.component.ts` (`clusterFilter`, `clusters()`, `assignRowCluster`) |
+| Prompt Builder on home composer | `home.component.ts` → `startFromPrompt(true)`, `mode: 'prompt-builder'` |
+| Continue + Needs attention cards | `home.component.ts` (`recent`, `attention`) |
+| Persona-required start, sparks, error banner | same |
+
+**Gaps**
+- Import: **no per-thread confirm/deselect**; proposal is a read-only list then blanket confirm (plan: clustering with confirm).
+- Import: no workspace picker / persona for imported workspace (fixed `researcher` in wizard).
+- Continue cards: no talk tip / last center tab hint.
+- Home: no dedicated loading skeleton (`busy()` text only); clusters lack rename/delete UI.
+
+---
+
+## 3. Talk / Brief / Compare center tabs + left rail Talk
+
+**DONE**
+
+| Implemented | Paths |
+|-------------|--------|
+| Center tabs Talk / Brief / Compare | `d:\Code\Personal\Ideate\ui\apps\ideate\src\app\workspace\workspace-shell.component.html` (`openCenter`, tab kinds) |
+| Talk map center tab | `d:\Code\Personal\Ideate\ui\apps\ideate\src\app\workspace\talk-map.component.ts` |
+| Brief / Compare pages | `d:\Code\Personal\Ideate\ui\apps\ideate\src\app\workspace\brief-page.component.ts`, `compare-page.component.ts` |
+| Left icon rail **Talk** | `d:\Code\Personal\Ideate\ui\apps\ideate\src\app\core\nav\app-left-nav.component.ts` |
+| Explorer **Talk** drawer | `workspace-shell.component.html` → `ideate-talk-tree` |
+
+**Gaps (polish / UX)**
+- Persistent **Talk | Brief | Compare** buttons duplicate open tabs and lack active styling (`workspace-shell.component.html` lines 114–116).
+- Graph remains default non-closable tab — matches plan.
+
+---
+
+## 4. Chat chrome: Branch, Edit, Archive, Challenge, Compare, Inspect, Copy; path crumb; talk-root switcher
+
+**PARTIAL**
+
+| Implemented | Paths |
+|-------------|--------|
+| Message actions: Branch, Edit, Archive, Restore, Challenge, Compare, Inspect, Copy, Strike, Pin, Highlight | `workspace-shell.component.html` (chat thread), handlers in `workspace-shell.component.ts` |
+| Talk-root `<select>` + path summary + Map/Brief/Capture links | `workspace-shell.component.html` (`.talk-crumb`) |
+| Branch banner | `talkParentId()` → “Branched from an earlier turn…” |
+| Inspector turn: model, effort, job class, tokens, reasoning, citations | `workspace-shell.component.html` (`inspector` case) |
+| Thinking + elapsed | `waitingForReply()`, `thinkElapsed()` |
+
+**Gaps**
+- **Path crumb** is plain text (`pathCrumb()`); not clickable per-turn breadcrumbs (F-03).
+- **Edit**: `prompt()` dialog, no “Revision of …” chip (`editedFromId` on model unused in UI) — F-04.
+- **Branch placeholder**: composer uses persona placeholder, not “Continue from this turn” (`persona-lens.ts` `composerPlaceholder`).
+- No **context-window fill** on the bubble; tokens only in Inspector (`contextTokensIn`).
+- Talk map: select opens node; no **Branch** on map node (F-03 UI).
+- **msg-actions** `min-height: 2rem` (`workspace-shell.component.scss`), not 48px; hidden until hover (accessibility/touch gap).
+
+---
+
+## 5. Composer: model, effort, Search, Export, Builder, Compare, credit estimate
+
+**PARTIAL**
+
+| Implemented | Paths |
+|-------------|--------|
+| Mode select, provider, model, effort, compare model list | `workspace-shell.component.html` (`.composer-controls`) |
+| Search toggle → `search: this.searchOn` on send | `workspace-shell.component.ts` `send()` |
+| Export path, Builder, Compare, attach, Send | composer actions in HTML |
+| Compare credit confirm dialog | `startCompare()` in `workspace-shell.component.ts` |
+| Prompt-builder root + draft restore from Home | `startBuilder()`, `restoreBuilderDraft()` |
+
+**Gaps**
+- **No credit estimate in composer** for normal Send (only compare confirm + static copy on Compare page).
+- Compare page **`[estimate]` not bound** — always default `'2 NORMAL turns'` (`compare-page.component.ts` vs `workspace-shell.component.html`).
+- Compare models: free-text CSV, no provider/model picker.
+- Builder result sets `mode` back to `explore` in `restoreBuilderDraft()` — may not match “builder root excluded from default generation” UX.
+
+---
+
+## 6. Talk map, talk-tree explorer, keyboard, Ctrl+Shift+B, Ctrl+Shift+M
+
+**PARTIAL**
+
+| Implemented | Paths |
+|-------------|--------|
+| Talk map: ngDiagram, path highlight, merge, zoom, camera persist | `talk-map.component.ts`, resume in `workspace-resume.ts` |
+| Talk-tree explorer: roots, flat message list, archived styling | `talk-tree.component.ts` |
+| `Ctrl+Shift+B` branch, `Ctrl+Shift+M` compare | `workspace-shell.component.ts` `@HostListener` |
+| Arrows on **Talk center tab**: linear index walk | same handler (`currentTab()?.kind === 'talk'`) |
+
+**Gaps (F-02)**
+- No **parent/child/sibling** tree keyboard on map; arrows move linear `talkTree()` list, not graph topology.
+- No toggles: **show archived**, **only paths that minted cards**; no minimap.
+- Left **Talk** tree is **active-path flat list**, not hierarchical fork tree; no archived counts on roots.
+- **Reorder sibling branches**: `siblingOrder` in models only — no UI (`models.ts`).
+
+---
+
+## 7. Command palette: Ctrl+P transcript search, Ctrl+Shift+P commands
+
+**PARTIAL**
+
+| Implemented | Paths |
+|-------------|--------|
+| `Ctrl+P` → overlay palette, objects/docs/**talk turns** | `workspace-shell.component.ts`, HTML overlay |
+| Header search triggers same via `searchSubmit` | `app-header.component.ts`, `shell-context.service.ts` |
+| `Ctrl+Shift+P` → filterable command list (branch, compare, brief, export, talk, merge) | `workspace-shell.component.ts` `filteredCommands()` |
+
+**Gaps**
+- Small fixed command set; **no shortcut legend** in palette (plan F-shortcuts).
+- **`Ctrl+Shift+F` not implemented** (`workspace-ui.md` mentions it).
+- Commands don’t include annotate, capture, settings, etc.
+
+---
+
+## 8. Settings: AI, instructions, skills, watches, compare policy, export/publish
+
+**PARTIAL**
+
+| Implemented | Paths |
+|-------------|--------|
+| Tabs: Workspace, AI, Skills, Appearance, Usage | `settings-page.component.ts` |
+| Account + workspace AI, instructions, compare policy | AI tab |
+| Skills list + add; watches list + add + run | Skills tab |
+| Export workspace zip, publish brief | Skills tab harness section |
+| Usage/credits metrics | Usage tab |
+
+**Gaps**
+- Skills: **no edit/delete/enable toggle** (API supports `enabled` on `saveSkill` — `ideate-api.ts`).
+- Watches: **no delete/disable** in API client or UI.
+- No workspace **import** entry in workspace (Home only).
+- User instructions not duplicated on Profile (by design in brief? — plan says visible user system prompt).
+
+---
+
+## 9. Brief page, compare page, import wizard, capture on chat/brief/object/report
+
+**PARTIAL**
+
+| Implemented | Paths |
+|-------------|--------|
+| Brief: generate, stale banner, pin, capture, section nav | `brief-page.component.ts` |
+| Compare: columns, Keep, Continue, loading skeleton | `compare-page.component.ts` |
+| Import wizard on Home | `import-wizard.component.ts` |
+| Capture selection → API | `captureSelection()`; buttons on brief, report, object, chat crumb | `workspace-shell.component.html`, `object-page.component.ts`, `report-page.component.ts` |
+
+**Gaps**
+- Brief: **`briefPinned` not loaded** from API on refresh (only updated on pin); `WorkspaceBrief` has no `pinned` field in client model.
+- Brief: **`userOverridesJson` not editable** in UI.
+- Compare: estimate/count polling UX only; no error column state.
+- Capture: **fixed type `thought`**; no type picker or selection toolbar on highlight-only flow.
+- Import: see §2 clustering confirm.
+
+---
+
+## 10. Problem dismiss, resume talk (tip / tabs / camera)
+
+**PARTIAL**
+
+| Implemented | Paths |
+|-------------|--------|
+| Problems **Dismiss** | `workspace-shell.component.html` (`problems` case), `dismissProblem()` |
+| Talk resume: center tabs, active tab, `talkRootId`, `talkTipId`, `talkMapCamera` | `workspace-resume.ts`, `restoreTalkResume()` / `persistTalkResume()` |
+| `setTalkTip` on node open | `openTalkNode()` |
+
+**Gaps**
+- Problems tab: **no `@empty` message** when list is empty (unlike Timeline/Review).
+- Resume does not restore **Chat scroll** / graph camera (brief mentions “last Graph camera + Chat scroll” — object resume separate in `readResume`).
+- `restoreTalkResume()` runs before workspace load; tip/root may be reconciled only in `refreshTalk()` — edge race possible.
+
+---
+
+## 11. `mt-glass.scss` coverage for new surfaces
+
+**PARTIAL**
+
+| Implemented | Path |
+|-------------|------|
+| Glass targets: header/footer, drawers, palette, home-panel, talk-map, compare cols, brief, composer, msg-actions, profile sections, import-wizard, talk-tree | `d:\Code\Personal\Ideate\ui\apps\ideate\src\theme\mt-glass.scss` |
+| `prefers-reduced-transparency` fallback | same |
+
+**Gaps vs `workspace-ui.md`**
+- **Bottom panel** (`.bottom-panel`), **center editor tabs**, **chat bubbles** not in glass list (may be intentional).
+- Graph cards correctly opaque per brief.
+
+---
+
+## 12. Citation chips, annotations, strike UI
+
+**PARTIAL**
+
+| Implemented | Paths |
+|-------------|--------|
+| Citation chips under messages + inspector | `workspace-shell.component.html` (`.cite-chips`), `loadCitations()` |
+| Strike / pin / highlight: API + `.struck` / `.pinned` / `.hl` | `annotateMsg()`, SCSS |
+| Annotation kind chips on message | `.ann-marks` |
+
+**Gaps**
+- **Note / correction** annotations supported in `annotateMsg()` but **no UI buttons** (only `prompt()` if called).
+- No strike **audit UI** beyond line-through + chip (plan: strike keeps audit — backend concern; UI doesn’t show audit trail).
+- Citations loaded per-message on refresh; no loading/error state on chips.
+
+---
+
+## 13. PWA service worker cache issues (in code)
+
+**DONE**
+
+| Implemented | Paths |
+|-------------|--------|
+| Cache clear, recovery guards, stale SW unregister, activation limits | `d:\Code\Personal\Ideate\ui\apps\ideate\src\app\core\pwa\service-worker.util.ts` |
+| Update/download banners, apply update flow | `d:\Code\Personal\Ideate\ui\apps\ideate\src\app\core\pwa\app-update.service.ts` |
+| `provideServiceWorker('ngsw-worker.js')` | `d:\Code\Personal\Ideate\ui\apps\ideate\src\app\app.config.ts` |
+
+---
+
+## Granular gap backlog (for implementation plans)
+
+**P0 — superset loop completeness**
+1. Talk map F-02: archived toggle, card-only filter, tree keyboard (parent/child/sibling), Enter → focus chat.
+2. Left Talk tree: hierarchical forks, archived counts, active path vs full tree.
+3. Import: per-thread selection/confirm before `applyImport`.
+4. F-04 Edit UX: proper editor, `editedFromId` revision chip, no `prompt()`.
+5. Composer: “Continue from this turn” when branched; pre-send credit estimate; bind compare estimate to page.
+6. Sibling **reorder** UI (if API exists backend-side).
+
+**P1 — harness & settings**
+7. Skills: edit/delete/enable; watches: delete/disable when API available.
+8. Profile or account surface for **user instructions** (or explicit “account prompt” on Profile).
+9. Brief: load/sync **pinned** state; optional brief override editor.
+10. Capture: type picker + selection affordance in chat.
+11. Annotation: Note/Correction actions (dialog, not `prompt`).
+
+**P2 — polish bar (`workspace-ui.md`)**
+12. Nav icon buttons **48px** min hit (`workspace-shell.component.scss` — currently 32px).
+13. Message action touch targets; consider always-visible or kebab on mobile.
+14. Problems empty state; Home table loading skeleton.
+15. Center tab shortcuts: active state on Talk/Brief/Compare pins; avoid duplicate tab buttons.
+16. `mt-glass` on bottom panel if desired for parity.
+17. Optional `Ctrl+Shift+F` and expanded command palette with documented shortcuts.
+
+**P3 — nice-to-have**
+18. Talk map branch action on node context menu.
+19. Context meter on assistant bubble meta (not only Inspector).
+20. Compare model picker vs CSV.
+21. Cluster rename/delete on Home.
+22. Chat scroll + graph camera in unified resume.
+
+---
+
+## File index (primary superset UI)
+
+| Concern | Primary files |
+|---------|----------------|
+| Workspace shell | `d:\Code\Personal\Ideate\ui\apps\ideate\src\app\workspace\workspace-shell.component.{ts,html,scss}` |
+| Talk map / tree | `talk-map.component.ts`, `talk-map-node.component.ts`, `talk-tree.component.ts` |
+| Brief / Compare | `brief-page.component.ts`, `compare-page.component.ts` |
+| Settings harness | `settings-page.component.ts` |
+| Home / import | `home.component.ts`, `import-wizard.component.ts` |
+| Profile / theme | `profile-page.component.ts`, `appearance-theme-controls.component.ts`, `mt-glass.scss` |
+| Nav / header | `app-left-nav.component.ts`, `app-header.component.ts` |
+| Resume | `workspace-resume.ts` |
+| API client | `d:\Code\Personal\Ideate\ui\libs\ideate-api-client\src\lib\ideate-api.ts`, `models.ts` |
+| PWA | `service-worker.util.ts`, `app-update.service.ts` |
+
+**Bottom line:** The superset **shell and happy-path features are largely wired** (talk tree persistence, center views, chat actions, palettes, settings tabs, import/capture/brief/compare). The largest UI debt vs the adopted proposal is **Talk map/explorer depth (F-02)**, **import confirm granularity**, **edit/revision and branch UX (F-03/F-04)**, **composer/credit transparency**, and **harness CRUD polish** on skills/watches—plus measurable gaps against the **48px / empty-state** polish bar.

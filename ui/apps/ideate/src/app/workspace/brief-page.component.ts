@@ -1,6 +1,6 @@
 import { Component, input, output } from '@angular/core';
 import { MtButtonComponent } from '@ideate/ui';
-import { WorkspaceBrief } from '@ideate/api-client';
+import { IdeaObject, WorkspaceBrief } from '@ideate/api-client';
 import { MdViewComponent } from '../shared/md-view.component';
 
 @Component({
@@ -37,6 +37,13 @@ import { MdViewComponent } from '../shared/md-view.component';
           </nav>
           <article>
             <ideate-md [source]="brief()!.bodyMarkdown" />
+            @if (cardLinks().length) {
+              <div class="card-links">
+                @for (card of cardLinks(); track card.id) {
+                  <button type="button" (click)="openCard.emit(card)">{{ card.displayId }}</button>
+                }
+              </div>
+            }
           </article>
         </div>
       }
@@ -53,15 +60,26 @@ import { MdViewComponent } from '../shared/md-view.component';
     nav { display: flex; flex-direction: column; gap: 0.25rem; }
     nav button { text-align: left; border: 0; background: transparent; color: var(--mt-text-muted); cursor: pointer; min-height: 2.75rem; }
     article { max-width: 68ch; }
+    .card-links { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.8rem; }
+    .card-links button {
+      border: 1px solid var(--mt-surface-border);
+      background: var(--mt-surface-card);
+      color: var(--mt-primary);
+      cursor: pointer;
+      min-height: 2.75rem;
+      padding: 0 0.55rem;
+    }
     .empty { padding: 1.2rem; }
   `,
 })
 export class BriefPageComponent {
   readonly brief = input<WorkspaceBrief | null>(null);
+  readonly cards = input<IdeaObject[]>([]);
   readonly pinned = input(false);
   readonly refresh = output<void>();
   readonly pin = output<boolean>();
   readonly capture = output<void>();
+  readonly openCard = output<IdeaObject>();
 
   headings(): string[] {
     const body = this.brief()?.bodyMarkdown ?? '';
@@ -71,5 +89,10 @@ export class BriefPageComponent {
   jump(heading: string) {
     const nodes = Array.from(document.querySelectorAll('.brief-page h2'));
     nodes.find((n) => n.textContent?.trim() === heading)?.scrollIntoView({ block: 'start' });
+  }
+
+  cardLinks(): IdeaObject[] {
+    const body = this.brief()?.bodyMarkdown ?? '';
+    return this.cards().filter((card) => card.displayId && body.includes(card.displayId));
   }
 }

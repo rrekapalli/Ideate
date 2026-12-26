@@ -1,7 +1,7 @@
 # Product brief
 
 **Product:** Ideate  
-**Status:** in progress  
+**Status:** shipped on Proxmox LXCs 7201/7202/7203  
 **Client:** Angular 22 PWA (web; desktop/tablet)  
 **Backend:** Java 25  
 **Deploy:** Proxmox LXCs 7201/7202/7203

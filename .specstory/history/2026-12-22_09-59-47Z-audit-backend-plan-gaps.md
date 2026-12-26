@@ -1749,20 +1749,81 @@ _**Agent (composer-2.5)**_
 Import clustering with confirm - proposeImport doesn't cluster - MISSING partial
 
 CompareService.runOne only appends transcript. It skips applyTools and hydration. This is correct.
+
+Compare Keep hydrates the graph but skips applying tools from the winning response. Disabled compare tools prevent tool calls, so citation cards may be empty and createdIds may be missing.
+
+Keep also fails to set the compare winner tip, copy citations, mark other branches, or apply snapshot state.
+
+The archive_talk_path tool inserts a problem node but does not call transcript.archiveFrom. This is PARTIAL.
+
+Pin and highlight annotations are omitted from assemblePath, though pin may be UI-only. Strike omission is complete.
+
+Missing tests include TranscriptService integration, CompareService keep/hold, TalkApiController, HarnessService import/export, Migration 007 backfill, and OpenAiCompatibleChatClient.
+
+A Talk branch API bug returns null for missing nodes instead of a 404.
+
+revise does not set the tip to the new branch.
+
+merge paths omits join_parent_ids.
+
+Database seed data inverts assistant and user roles at identical timestamps. Migration 007 backfills this on deploy.
 </details></think>
 
 _**Agent (composer-2.5)**_
 
 <tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
 <summary>Tool use: **ripgrep_raw_search**</summary>
-Status: **loading**
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": false,
+  "outputMode": "content",
+  "pattern": "msg_seed|INSERT INTO transcript"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "pattern": "msg_seed|INSERT INTO transcript",
+  "topFiles": [
+    {
+      "matchCount": 1,
+      "uri": ".\\backend\\src\\main\\java\\com\\ideate\\harness\\HarnessService.java"
+    },
+    {
+      "matchCount": 1,
+      "uri": ".\\backend\\src\\main\\java\\com\\ideate\\workspace\\WorkspaceService.java"
+    },
+    {
+      "matchCount": 1,
+      "uri": ".\\backend\\src\\main\\java\\com\\ideate\\search\\WebSearchService.java"
+    },
+    {
+      "matchCount": 1,
+      "uri": ".\\.specstory\\history\\2026-12-21_15-11-57Z-ideate-app-feature-integration.md"
+    },
+    {
+      "matchCount": 1,
+      "uri": ".\\backend\\src\\main\\java\\com\\ideate\\transcript\\TranscriptService.java"
+    }
+  ],
+  "totalFiles": 5,
+  "totalMatches": 5
+}
+```
+Status: **completed**
 
 </details></tool-use>
 
 _**Agent (composer-2.5)**_
 
 <tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
-<summary>Tool use: **read_file_v2** • Read file: </summary>
+<summary>Tool use: **read_file_v2** • Read file: d:\Code\Personal\Ideate\backend\src\main\java\com\ideate\orchestrator\TurnOrchestrator.java</summary>
 
 </details></tool-use>
 
@@ -1770,70 +1831,363 @@ _**Agent (composer-2.5)**_
 
 <tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
 <summary>Tool use: **ripgrep_raw_search**</summary>
-Status: **loading**
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": false,
+  "glob": "**/backend/src/main/java/com/ideate/providers/**",
+  "outputMode": "content",
+  "pattern": "think|effort|reasoning"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "pattern": "think|effort|reasoning",
+  "topFiles": [
+    {
+      "matchCount": 5,
+      "uri": ".\\backend\\src\\main\\java\\com\\ideate\\providers\\OpenAiCompatibleChatClient.java"
+    },
+    {
+      "matchCount": 1,
+      "uri": ".\\backend\\src\\main\\java\\com\\ideate\\providers\\ChatClient.java"
+    }
+  ],
+  "totalFiles": 2,
+  "totalMatches": 6
+}
+```
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<think><details><summary>Thought Process</summary>
+reasoning_effort stored in DB but never sent to provider API - PARTIAL for area C
+
+context_window is always null when stamping - PARTIAL
+
+ChatRequest lacks a reasoning_effort field.
+
+The web_search tool in applyTools does not increment usage search_calls or persist citations to the message.
+
+TurnOrchestrator records searchCalls for user-flagged searches. The web_search tool itself remains PARTIAL.
+
+Compare runOne holds writes until Keep. Regular turns with compareGroupId may have an edge case.
+
+Keep may replay empty createdIds from the hydrator. The API still returns objectIds. Jobs from compare markApplied(List.of()).
+
+restore does not record talk_restored events. talk_revised, talk_branched, and talk_archived are recorded correctly.
+
+Area E prompt builder skips graph writes. path markdown export includes archived nodes in merge. merge-paths is done without join_parent_ids.
+
+Area G operate mode is only referenced in a tool enable expression. It is missing from API docs and JobClassifier.
+</details></think>
+
+_**Agent (composer-2.5)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2** • Read file: d:\Code\Personal\Ideate\backend\src\main\java\com\ideate\routing\JobClassifier.java</summary>
+
+</details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
+<summary>Tool use: **ripgrep_raw_search**</summary>
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": false,
+  "glob": "**/backend/**",
+  "outputMode": "content",
+  "pattern": "compare_snapshot"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "pattern": "compare_snapshot",
+  "topFiles": [
+    {
+      "matchCount": 1,
+      "uri": ".\\backend\\src\\main\\java\\com\\ideate\\orchestrator\\CompareService.java"
+    }
+  ],
+  "totalFiles": 1,
+  "totalMatches": 1
+}
+```
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
+<summary>Tool use: **ripgrep_raw_search**</summary>
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": false,
+  "outputMode": "content",
+  "pattern": "IDEATE_AUTH|requireAuthForSharing"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "pattern": "IDEATE_AUTH|requireAuthForSharing",
+  "topFiles": [
+    {
+      "matchCount": 3,
+      "uri": ".\\backend\\src\\main\\java\\com\\ideate\\api\\TalkApiController.java"
+    },
+    {
+      "matchCount": 1,
+      "uri": ".\\Docs\\architecture.md"
+    },
+    {
+      "matchCount": 1,
+      "uri": ".\\.specstory\\history\\2026-12-21_15-11-57Z-ideate-app-feature-integration.md"
+    },
+    {
+      "matchCount": 1,
+      "uri": ".\\.env.example"
+    },
+    {
+      "matchCount": 1,
+      "uri": ".\\backend\\src\\main\\resources\\application.yaml"
+    },
+    {
+      "matchCount": 1,
+      "uri": ".\\deployment\\proxmox\\deploy-api.sh"
+    },
+    {
+      "matchCount": 1,
+      "uri": ".\\Docs\\deployment-proxmox.md"
+    },
+    {
+      "matchCount": 1,
+      "uri": ".\\README.md"
+    },
+    {
+      "matchCount": 1,
+      "uri": ".\\deployment\\proxmox\\deployment.conf"
+    },
+    {
+      "matchCount": 1,
+      "uri": ".\\ideate-website\\privacy\\index.html"
+    },
+    {
+      "matchCount": 1,
+      "uri": ".\\.cursor\\rules\\ideate-project.mdc"
+    }
+  ],
+  "totalFiles": 11,
+  "totalMatches": 13
+}
+```
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<think><details><summary>Thought Process</summary>
+MCP gate is intentional per Docs - user listed as "known bug" perhaps meaning local dev can't use MCP without auth - that's by design but blocks UI testing - report as DONE (gated) with note it's intentional per brief but may block local MCP testing
+
+Compare Keep never reads the snapshot. This is a missing feature.
+
+Import apply queues BATCH jobs, but BatchWorker only runs graph review. It lacks import extraction logic. Harness import apply enqueues BATCH explore import, yet BatchWorker ignores the agent type. This is a missing feature.
+</details></think>
+
+_**Agent (composer-2.5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
+<summary>Tool use: **ripgrep_raw_search**</summary>
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": false,
+  "glob": "**/backend/src/main/java/com/ideate/jobs/**",
+  "outputMode": "content",
+  "pattern": "agent.*import|import"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "pattern": "agent.*import|import",
+  "topFiles": [
+    {
+      "matchCount": 8,
+      "uri": ".\\backend\\src\\main\\java\\com\\ideate\\jobs\\BatchWorker.java"
+    },
+    {
+      "matchCount": 10,
+      "uri": ".\\backend\\src\\main\\java\\com\\ideate\\jobs\\JobService.java"
+    }
+  ],
+  "totalFiles": 2,
+  "totalMatches": 18
+}
+```
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
+<summary>Tool use: **ripgrep_raw_search**</summary>
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": false,
+  "glob": "**/backend/src/main/**",
+  "outputMode": "content",
+  "pattern": "\"import\""
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "pattern": "\"import\"",
+  "topFiles": [
+    {
+      "matchCount": 1,
+      "uri": ".\\backend\\src\\main\\java\\com\\ideate\\api\\TalkApiController.java"
+    }
+  ],
+  "totalFiles": 1,
+  "totalMatches": 1
+}
+```
+Status: **completed**
+
+</details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<think><details><summary>Thought Process</summary>
+Import BATCH job is enqueued but BatchWorker always runs graph review only - bug PARTIAL for H
+
+Clone workspace omits harness tables: brief, annotations, citations, skills, and watches. Only transcript is copied via copyTranscript.
+
+WorkspaceService.copyConversation may not update talk_tip_id on the cache.
+
+Duplicate TalkPath and TranscriptService logic exists.
+
+TranscriptService.revise creates a new sibling instead of archiving original path siblings. This is correct.
+
+The branch API is misleadingly named. It sets the active tip rather than creating a branch message.
+
+TalkPathTest has only two tests. MigrationRunnerTest covers destructive detection only. OpenAiCompatibleChatClientTest covers readArguments.
+
+ConversationGraphHydratorTest, ChatReplyCleanerTest, five Report tests, ObjectSearchQueryTest, ObjectCatalogTest, CardUserNoteTest, CalculationExprTest, and four Posture tests are present.
+
+Missing integration tests cover TranscriptService path/archive/restore/reorder, CompareService start/keep/hold writes, WorkspaceService.copyTranscript remapping, migrations 005/007, HarnessService import/export/watches, TalkApiController, WebSearchService citations, TurnOrchestrator prompt-builder and operate tools, and MCP auth gating.
+
+Migration 005 backfills seeds by created_at then id. Equal timestamps place assistant before user. Migration 007 has a SQL repair but demo data may still show the wrong tree until it runs. ChatGPT import mapping is not topological.
+
+CompareService keep() hydrates the graph without applying tools. The compare runOne disables tools so citations and cards may not mint unless the hydrator finds patterns.
+
+requireAuthForSharing blocks MCP and publish when auth is off. This breaks local MCP UX.
+
+talk/branch returns null instead of an error. compare_generate_all is unused. markBriefStale is never wired. join_parent_ids is never written. The import BATCH job is a no-op for the import agent. archive_talk_path does not archive. TranscriptService drifts from TalkPath. clone om
+</details></think>
+
+_**Agent (composer-2.5)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
+<summary>Tool use: **ripgrep_raw_search**</summary>
+
+Parameters:
+
+```json
+{
+  "caseInsensitive": false,
+  "glob": "**/backend/src/main/java/com/ideate/workspace/WorkspaceService.java",
+  "outputMode": "content",
+  "pattern": "copyConversation|talk_tip"
+}
+```
+Additional data:
+
+```json
+{
+  "isPruned": true,
+  "outputMode": "content",
+  "pattern": "copyConversation|talk_tip",
+  "topFiles": [
+    {
+      "matchCount": 2,
+      "uri": ".\\backend\\src\\main\\java\\com\\ideate\\workspace\\WorkspaceService.java"
+    }
+  ],
+  "totalFiles": 1,
+  "totalMatches": 2
+}
+```
+Status: **completed**
 
 </details></tool-use>
 
 _**Agent (composer-2.5)**_
 
 <tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
-<summary>Tool use: **read_file_v2** • Read file: </summary>
+<summary>Tool use: **read_file_v2** • Read file: d:\Code\Personal\Ideate\Docs\java-backend-ai.md</summary>
 
 </details></tool-use>
 
 _**Agent (composer-2.5)**_
 
-<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
-<summary>Tool use: **ripgrep_raw_search**</summary>
-Status: **loading**
-
-</details></tool-use>
-
-_**Agent (composer-2.5)**_
-
-<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
-<summary>Tool use: **ripgrep_raw_search**</summary>
-Status: **loading**
-
-</details></tool-use>
-
-_**Agent (composer-2.5)**_
-
-<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
-<summary>Tool use: **ripgrep_raw_search**</summary>
-Status: **loading**
-
-</details></tool-use>
-
-_**Agent (composer-2.5)**_
-
-<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
-<summary>Tool use: **ripgrep_raw_search**</summary>
-Status: **loading**
-
-</details></tool-use>
-
-_**Agent (composer-2.5)**_
-
-<tool-use data-tool-type="unknown" data-tool-name="ripgrep_raw_search"><details>
-<summary>Tool use: **ripgrep_raw_search**</summary>
-Status: **loading**
-
-</details></tool-use>
+<think><details><summary>Thought Process</summary>
+Read copyConversation briefly
+</details></think>
 
 _**Agent (composer-2.5)**_
 
 <tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
-<summary>Tool use: **read_file_v2** • Read file: </summary>
+<summary>Tool use: **read_file_v2** • Read file: d:\Code\Personal\Ideate\backend\src\main\java\com\ideate\workspace\WorkspaceService.java</summary>
 
 </details></tool-use>
 
 _**Agent (composer-2.5)**_
 
-<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
-<summary>Tool use: **read_file_v2** • Read file: </summary>
+<think><details><summary>Thought Process</summary>
+copyConversation doesn't copy talk_tip_id column - migration 005 added talk_tip_id to conversation_cache - PARTIAL clone
 
-</details></tool-use>
+Compiling the full structured gap report.
+</details></think>
 
 _**Agent (composer-2.5)**_
 
@@ -1841,3 +2195,193 @@ _**Agent (composer-2.5)**_
 <summary>Tool use: **update_current_step**</summary>
 An unknown error occurred
 </details></tool-use>
+
+_**Agent (composer-2.5)**_
+
+<think><details><summary>Thought Process</summary>
+I'll write a comprehensive structured gap list for the parent agent with DONE/PARTIAL/MISSING per area, file paths, evidence, bugs, and tests.
+</details></think>
+
+_**Agent (composer-2.5)**_
+
+# Java backend audit vs KnowTree/Galileo superset
+
+Reference plan: `d:\Code\Personal\Ideate\Docs\proposals\ideate-knowtree-galileo-superset.md`
+
+---
+
+## Area 0 — Migrations 005/006/007, backfill, clone remap
+
+| Status | Evidence |
+|--------|----------|
+| **DONE** | `d:\Code\Personal\Ideate\database-migrations\005_talk_tree_harness.sql` — talk tree columns, `talk_root`, backfill roots, linear `parent_id`/`sibling_order`, `active_tip_id`, harness tables. |
+| **DONE** | `d:\Code\Personal\Ideate\database-migrations\006_watch_hash.sql` — `workspace_watch.last_hash`. |
+| **DONE** | `d:\Code\Personal\Ideate\database-migrations\007_talk_seed_order.sql` — repairs same-timestamp user/assistant inversion from 005. |
+| **DONE** | `d:\Code\Personal\Ideate\backend\src\main\java\com\ideate\db\MigrationRunner.java` — loads `database-migrations/` (not embedded in JAR). |
+| **PARTIAL** | Clone remaps transcript parents/roots in two passes: `d:\Code\Personal\Ideate\backend\src\main\java\com\ideate\workspace\WorkspaceService.java` (`copyTranscript` ~213–268). |
+| **MISSING** | Clone does **not** copy `workspace_brief`, `transcript_annotation`, `transcript_citation`, `workspace_skill`, `workspace_watch`, `compare_snapshot`, or `conversation_cache.talk_tip_id` — only transcript + talk_root in `copyTranscript`; `copyConversation` omits `talk_tip_id` (~465–494). |
+
+**Known bug — inverted seed parent order:** 005 chains with `ORDER BY created_at, id` (~62–74 in `005_talk_tree_harness.sql`), so equal timestamps can put **assistant before user**; 007 fixes DB rows but does not fix **import ordering** (`threadFromChatGpt` in `HarnessService.java` ~468–493 walks `mapping` unsorted). Demo/seed workspaces can still show wrong trees until 007 runs.
+
+---
+
+## Area A — Talk tree
+
+| Status | Evidence |
+|--------|----------|
+| **DONE** | Parent/root/tip/path/archive/restore/reorder/roots: `d:\Code\Personal\Ideate\backend\src\main\java\com\ideate\transcript\TranscriptService.java` (`append`, `assemblePath`, `archiveFrom`, `restoreFrom`, `reorder`, `listRoots`, `path`/`pathTo`). |
+| **DONE** | Turn parent/tip + prompt-builder root: `d:\Code\Personal\Ideate\backend\src\main\java\com\ideate\orchestrator\TurnOrchestrator.java` (~123–136, 189–190). |
+| **DONE** | Path-scoped assemble: `d:\Code\Personal\Ideate\backend\src\main\java\com\ideate\context\ProjectStateAssembler.java` (~112) calls `transcriptService.assemblePath`. |
+| **DONE** | Legacy transcript list API: `d:\Code\Personal\Ideate\backend\src\main\java\com\ideate\api\IdeateApiController.java` (~325–332). |
+| **PARTIAL** | Talk REST: `d:\Code\Personal\Ideate\backend\src\main\java\com\ideate\api\TalkApiController.java` — roots/tree/revise/archive/restore/reorder/tip implemented; **`POST .../talk/branch` only `setTip` + event** (~75–84), does not create a fork message or return 404 when parent missing (can return `null`). |
+| **PARTIAL** | Timeline: `talk_branched`, `talk_revised`, `talk_archived` via `recordTalkEvent` (~81, 98, 112, 346–350); **no `talk_restored`** on restore (~115–118). |
+| **PARTIAL** | `TalkPath.java` (~35–43) mirrors assemble rules but **`TranscriptService.assemblePath` does not delegate** (~167–176) — drift risk. |
+
+---
+
+## Area C — Per-turn provider/model/effort; reasoning; stamp; refuse model
+
+| Status | Evidence |
+|--------|----------|
+| **DONE** | Request fields plumbed: `ApiDtos.TurnBody` / `TurnOrchestrator.TurnRequest` (`reasoningEffort`, `provider`, `model`); stamped on assistant: `TranscriptService.stampAssistant` (~186–193), called from `TurnOrchestrator` (~191–193). |
+| **DONE** | `ChatResult.reasoning`: `d:\Code\Personal\Ideate\backend\src\main\java\com\ideate\providers\OpenAiCompatibleChatClient.java` (~89–93) → `reasoning_text` column. |
+| **DONE** | Refuse model (OpenAI without key): `TurnOrchestrator.resolveProvider` (~686–690) throws 400. |
+| **PARTIAL** | **`reasoning_effort` never sent to provider** — only stored in DB; `ChatClient.ChatRequest` / `OpenAiCompatibleChatClient.complete` have no effort field (~39–57). |
+| **PARTIAL** | **`context_window` always null** in `stampAssistant` (`TurnOrchestrator` ~192: `null` for context window). |
+| **PARTIAL** | Client forces `think: false` (`OpenAiCompatibleChatClient` ~57) — may suppress reasoning on compatible hosts. |
+
+---
+
+## Area D — Compare hold writes; WebSearch citations; ledger `search_calls`
+
+| Status | Evidence |
+|--------|----------|
+| **DONE** | Hold graph writes on compare turns: `TurnOrchestrator.finishTurn` (~199–205) skips `applyTools`/hydrate when `compareGroupId` set and not `keepCompare`. |
+| **DONE** | Compare path: single user msg + snapshot + N assistants without tools: `d:\Code\Personal\Ideate\backend\src\main\java\com\ideate\orchestrator\CompareService.java` (`start` ~48–72, `runOne` ~92–96 `enableTools: false`). |
+| **PARTIAL** | **Keep**: `CompareService.keep` (~75–86) calls only `hydrateGraph`, **not `applyTools`**; compare completions never had tools, so card minting depends on hydrator heuristics → **often empty `objectIds`**. |
+| **PARTIAL** | `compare_snapshot` inserted (~59–62) but **never read on Keep** (no re-hydrate from snapshot / no replay). |
+| **DONE** | User-flagged search + citations: `TurnOrchestrator` (~155–158, 194–195); `WebSearchService.persistCitations` / `GET .../talk/citations` (`WebSearchService.java` ~63–85, `TalkApiController` ~127–130). |
+| **PARTIAL** | **`search_calls` on usage ledger**: written in `UsageService.record` (~27–36) when `request.search()`; **`applyTools` `web_search`** (`TurnOrchestrator` ~541) does not record usage or attach citations to the turn. |
+| **MISSING** | **`compare_generate_all` policy unused** — stored in `HarnessService` (~386–392) and exposed via API (`TalkApiController` ~262–272) but **`CompareService` never reads it**. |
+
+**Known bug — Compare Keep empty `createdIds`:** `TalkApiController.keep` (~150–153) returns `compare.keep(...)` hydrator IDs only; no tool replay; `jobs.markApplied(..., List.of())` in compare `runOne` (~108).
+
+---
+
+## Area E — Prompt builder; path export; merge-paths
+
+| Status | Evidence |
+|--------|----------|
+| **DONE** | Prompt-builder root + no graph writes: `TurnOrchestrator` (~128–134, 201–205). |
+| **DONE** | Path markdown + merge API: `TalkApiController` `export/path`, `export/merge` (~275–286); `HarnessService.pathMarkdown` / `mergeMarkdown` (~314–336). |
+| **PARTIAL** | **`join_parent_ids`** column in 005 (~42) and mapped in `TranscriptService` (~318–325) but **no Java writer**; merge is text-only dedupe, no dashed merge edges in DB. |
+| **PARTIAL** | `pathMarkdown` with `tipId == null` uses `transcript.list` (~316–318), not explicitly struck-filtered export variant (list uses path + strikes in assemblePath only when called from assembler). |
+
+---
+
+## Area F — workspace_brief, pin, capture, annotations, strike omit
+
+| Status | Evidence |
+|--------|----------|
+| **DONE** | Brief CRUD/refresh/pin: `HarnessService` (~48–90, 382–384); APIs `TalkApiController` (~156–179). |
+| **DONE** | Brief in assemble only when pinned: `ProjectStateAssembler` (~102–106). |
+| **DONE** | Capture + annotations API: `HarnessService.capture` / `annotate` (~111–118, 92–108); `TalkApiController` (~181–199). |
+| **DONE** | Question pin (problem): `WorkspaceService.pinProblem` (~98–115); `IdeateApiController` (~125–126). |
+| **DONE** | Strike omitted from assemble: `TranscriptService.assemblePath` (~174–175) + `struckIds` (~295–299). |
+| **MISSING** | **`markBriefStale` never called** from graph mutations — only defined (`HarnessService` ~87–89). |
+
+---
+
+## Area G — Operate tools; `/skill`; BatchWorker; watches
+
+| Status | Evidence |
+|--------|----------|
+| **DONE** | Operate-mode tool gating expression: `TurnOrchestrator` (~161) enables tools for `operate` and explore, disables for `prompt-builder`. |
+| **DONE** | Harness tool schemas: `OpenAiCompatibleChatClient.toolSchema` (~100–190). |
+| **DONE** | `applyTools` harness cases: `TurnOrchestrator` (~446–601) — refresh_brief, archive (problem only), annotate, capture, export_path, web_search, talk_branch. |
+| **DONE** | `/skill` prefix: `TurnOrchestrator.withSkill` (~775–786). |
+| **DONE** | Skills API: `TalkApiController` (~214–226). |
+| **PARTIAL** | **`operate` mode** only appears in tool-enable boolean — not in `JobClassifier` or catalog; no distinct operate system prompt. |
+| **PARTIAL** | **`archive_talk_path` tool** inserts Review problem only (~515–523), does not call `transcript.archiveFrom`. |
+| **PARTIAL** | **`talk_branch` tool** only `setTip` (~542–549) — same gap as HTTP branch. |
+| **DONE** | `BatchWorker` drains BATCH + scheduled watches: `d:\Code\Personal\Ideate\backend\src\main\java\com\ideate\jobs\BatchWorker.java` (~31–55). |
+| **PARTIAL** | BATCH worker **always `runGraphReview`** (~36) — ignores `ai_job.agent` (e.g. **`import`** enqueued at `TalkApiController` ~258). |
+
+---
+
+## Area H — Import propose/apply; zip export with reports + attachments
+
+| Status | Evidence |
+|--------|----------|
+| **DONE** | Propose/apply: `HarnessService.proposeImport` / `applyImport` (~222–270); APIs `TalkApiController` (~248–259). |
+| **DONE** | Workspace + account zip with `reports.json` + `attachments.json`: `HarnessService.exportWorkspace` / `exportAccount` (~273–311). |
+| **PARTIAL** | Import: ChatGPT-shaped parse only (`parseImport` / `threadFromChatGpt` ~438–494); **no clustering/confirm** per proposal; **Gemini file gate** not implemented. |
+| **MISSING** | **Post-import BATCH “card extraction”** — job enqueued with agent `"import"` but **`BatchWorker` never runs import logic**. |
+
+---
+
+## Area I — URL watches `last_hash`; clusters; MCP/publish gated when auth off
+
+| Status | Evidence |
+|--------|----------|
+| **DONE** | URL watch hash + change → problem: `HarnessService.runWatches` (~202–214), column from 006. |
+| **DONE** | Clusters: table in 005 (~152–157); `HarnessService.clusters` / `assignCluster` (~339–354); APIs `TalkApiController` (~310–324). |
+| **DONE** | Publish + MCP gated: `TalkApiController.requireAuthForSharing` (~357–361) when `AuthProperties.enabled` false (`application.yaml` `IDEATE_AUTH_ENABLED`). |
+
+**Known bug — MCP gate:** With default `IDEATE_AUTH_ENABLED=false`, `GET/POST .../publish` and `GET .../mcp` return **403** — matches `Docs/architecture.md` but blocks local MCP/publish testing without toggling auth.
+
+---
+
+## Tests — exist vs missing
+
+**Exist (18 classes under `d:\Code\Personal\Ideate\backend\src\test\java`):**  
+Reports (5), posture (4), `MigrationRunnerTest` (destructive SQL only), `OpenAiCompatibleChatClientTest`, `ConversationGraphHydratorTest`, `ChatReplyCleanerTest`, graph unit tests (3), `ObjectSearchQueryTest`, **`TalkPathTest` (2 cases)** — pure `TalkPath`, not `TranscriptService`/DB.
+
+**Missing for superset (no integration/unit coverage found):**
+
+- Migrations 005–007 backfill / 007 inversion (DB integration)
+- `TranscriptService` path, archive, restore, reorder, compare groups
+- `WorkspaceService.copyTranscript` ID remap
+- `CompareService` hold writes, `keep`, snapshot usage
+- `HarnessService` import/export/watches/brief stale
+- `WebSearchService` + usage `search_calls`
+- `TurnOrchestrator` prompt-builder skip writes, `/skill`, compare hold
+- `TalkApiController` branch/restore events
+- Auth gate on MCP/publish
+
+---
+
+## Gap list for small implementation plans (parent backlog)
+
+| # | Gap | Suggested slice |
+|---|-----|-----------------|
+| 1 | **Compare Keep** returns empty or weak `objectIds` | On Keep: run `hydrateGraph` + optional citation/tool replay from assistant text; set winner tip; mark job `result_object_ids`; optionally read `compare_snapshot`. |
+| 2 | **Compare policy `generate_all`** | Wire `compareGenerateAll(workspaceId)` into `CompareService.start` model list expansion. |
+| 3 | **`POST /talk/branch` + `talk_branch` tool** | Set tip **and** document that fork = next turn with `parentMessageId`; or append placeholder/user fork; 404 when missing. |
+| 4 | **`TalkPath` ↔ `TranscriptService` drift** | Delegate `assemblePath` to `TalkPath` or delete duplicate; add `TranscriptService` tests. |
+| 5 | **007 + import ordering** | Topological sort ChatGPT `mapping`; verify seed scripts; integration test parent chain user→assistant. |
+| 6 | **Clone harness data** | Copy brief, annotations, citations, skills, watches, `conversation_cache.talk_tip_id`. |
+| 7 | **Brief stale** | Call `markBriefStale` from `GraphService` mutations; watch already reacts (~167–177). |
+| 8 | **`join_parent_ids` + merge** | Persist merge metadata on merge export/API. |
+| 9 | **Import BATCH agent** | Branch `BatchWorker` on `job.agent`: import extraction vs graph review. |
+| 10 | **Provider reasoning effort + context meter** | Pass effort to provider request; compute/store `context_window` / tokens for UI. |
+| 11 | **`web_search` tool accounting** | `usage.record` search_calls + `persistCitations` for tool path. |
+| 12 | **`archive_talk_path` tool** | Queue Review **or** call `archiveFrom` per product rule. |
+| 13 | **Timeline `talk_restored`** | Mirror archive event on restore. |
+| 14 | **MCP local dev** | Read-only MCP when auth off vs 403 (product decision). |
+
+---
+
+## Summary table by area
+
+| Area | Overall |
+|------|---------|
+| **0** | **PARTIAL** (migrations DONE; clone harness incomplete) |
+| **A** | **PARTIAL** (core tree DONE; branch API + TalkPath wiring + restore event) |
+| **C** | **PARTIAL** (persist DONE; provider effort/context incomplete) |
+| **D** | **PARTIAL** (hold + citations DONE; Keep + policy + tool search accounting) |
+| **E** | **PARTIAL** (prompt-builder + export DONE; merge join metadata) |
+| **F** | **PARTIAL** (features DONE; brief stale unwired) |
+| **G** | **PARTIAL** (tools/skills/watches DONE; operate semantics, archive tool, import BATCH) |
+| **H** | **PARTIAL** (zip + basic import DONE; clustering, import worker) |
+| **I** | **DONE** (with intentional MCP/publish 403 when auth off) |
