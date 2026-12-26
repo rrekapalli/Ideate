@@ -14,10 +14,21 @@
     <aside class="filter-drawer explorer-drawer" aria-label="Explorer drawer">
       <div class="filter-drawer-header">
         <h2>{{ leftTitle() }}</h2>
-        <mt-button variant="icon" icon="close" size="sm" ariaLabel="Close explorer" (clicked)="shell.closeLeft()" />
+        <mt-button variant="icon" icon="close" size="sm" ariaLabel="Close explorer" (clicked)="shell.closeLeft(); persistChrome()" />
       </div>
       <div class="filter-drawer-content" [class.filter-drawer-content--flush]="explorerTab() === 'objects' || explorerTab() === 'documents' || explorerTab() === 'branches' || explorerTab() === 'reports' || explorerTab() === 'talk'">
         @switch (explorerTab()) {
+          @case ('metrics') {
+            <ideate-workspace-metrics
+              [usage]="usage()"
+              [jobs]="jobs()"
+              [messages]="visibleChat()"
+              [citations]="citations()"
+              [nodes]="graph().nodes"
+              [talkRootCount]="talkRoots().length"
+              [loading]="!talkReady() && !usage()"
+            />
+          }
           @case ('objects') {
             <ideate-objects-tree
               [nodes]="graph().nodes"
@@ -85,9 +96,11 @@
           }
         }
       </div>
-      <div class="filter-drawer-footer explorer-footer">
-        <mt-button size="sm" icon="add" [label]="'New thought'" (clicked)="newThought()" />
-      </div>
+      @if (explorerTab() === 'objects') {
+        <div class="filter-drawer-footer explorer-footer">
+          <mt-button size="sm" icon="add" [label]="'New thought'" (clicked)="newThought()" />
+        </div>
+      }
       <ideate-drawer-resize
         edge="left"
         [width]="shell.leftDrawerWidth()"
@@ -107,7 +120,7 @@
             <mt-icon name="settings" [size]="12" />
           } @else if (tab.kind === 'report') {
             <mt-icon name="article" [size]="12" />
-          } @else if (tab.kind === 'talk' || tab.kind === 'brief' || tab.kind === 'compare') {
+          } @else if (tab.kind === 'chat' || tab.kind === 'talk' || tab.kind === 'brief' || tab.kind === 'compare') {
             <mt-icon name="chat" [size]="12" />
           } @else if (tab.kind === 'document' || tab.kind === 'attachment' || tab.kind === 'document-preview') {
             <mt-icon name="description" [size]="12" />
@@ -116,17 +129,204 @@
           }
           {{ tabLabel(tab) }}
         </button>
-        @if (tab.kind !== 'graph') {
+        @if (tab.kind !== 'graph' && tab.kind !== 'chat') {
           <button type="button" class="x" (click)="closeTab(i)">×</button>
         }
       }
+      <button type="button" class="tab tab-toggle" (click)="toggleChatGraph()">{{ currentTab()?.kind === 'graph' ? 'Show Chat' : 'Show Graph' }}</button>
       <button type="button" class="tab" [class.active]="currentTab()?.kind === 'talk'" (click)="openCenter('talk')">Talk</button>
       <button type="button" class="tab" [class.active]="currentTab()?.kind === 'brief'" (click)="openCenter('brief')">Brief</button>
       <button type="button" class="tab" [class.active]="currentTab()?.kind === 'compare'" (click)="openCenter('compare')">Compare</button>
     </nav>
     <div class="editor">
       @if (currentTab(); as tab) {
-        @if (tab.kind === 'graph') {
+        @if (tab.kind === 'chat') {
+          <div class="chat-page">
+            <div class="chat-page-body chat-pane" #chatBody>
+              <div class="chat-thread">
+                <div class="talk-crumb">
+                  <select
+                    class="talk-root-switch"
+                    aria-label="Talk root"
+                    [ngModel]="talkRootId()"
+                    (ngModelChange)="pickTalkRootById($event)"
+                  >
+                    @for (root of talkRoots(); track root.id) {
+                      <option [value]="root.id">{{ root.title }}</option>
+                    }
+                  </select>
+                  <span class="path-crumb">
+                    @for (step of visibleChat(); track step.id; let last = $last) {
+                      <button type="button" class="linkish" (click)="openTalkNode(step)">{{ step.role === 'user' ? 'You' : 'Ideate' }}</button>
+                      @if (!last) {
+                        <span aria-hidden="true">·</span>
+                      }
+                    }
+                  </span>
+                  <button type="button" class="linkish" (click)="openCenter('talk')">Map</button>
+                  <button type="button" class="linkish" (click)="openCenter('brief')">Brief</button>
+                  <select [(ngModel)]="captureType" aria-label="Capture type">
+                    <option value="thought">Thought</option>
+                    <option value="question">Question</option>
+                    <option value="concept">Concept</option>
+                    <option value="hypothesis">Hypothesis</option>
+                    <option value="evidence">Evidence</option>
+                  </select>
+                  <button type="button" class="linkish" (click)="captureSelection()">Capture</button>
+                </div>
+                @if (talkParentId()) {
+                  <p class="branched">Branched from an earlier turn. The next send continues this fork.</p>
+                }
+                @if (reviseId) {
+                  <div class="revise-box">
+                    <textarea [(ngModel)]="reviseDraft" rows="3" aria-label="Revise this turn"></textarea>
+                    <button type="button" (click)="saveRevision()">Save revision</button>
+                  </div>
+                }
+                <label class="note-box">Note or correction
+                  <input [(ngModel)]="noteDraft" aria-label="Note or correction text" />
+                </label>
+                @if (visibleChat().length === 0 && !waitingForReply()) {
+                  <p class="chat-empty">Start a conversation. It stays with this workspace.</p>
+                }
+                @for (m of visibleChat(); track m.id) {
+                  <article
+                    class="bubble"
+                    [class.bubble--you]="m.role === 'user'"
+                    [class.bubble--ai]="m.role === 'assistant'"
+                    [class.bubble--sys]="m.role === 'system'"
+                    [class.hl]="highlightedMsg() === m.id || isHighlighted(m.id)"
+                    [class.struck]="isStruck(m.id)"
+                    [class.pinned]="isPinned(m.id)"
+                    [class.archived]="m.pathStatus === 'archived'"
+                    [attr.id]="'msg-' + m.id"
+                    (click)="m.role === 'assistant' && inspectMsg(m)"
+                  >
+                    <div class="meta">
+                      @if (m.role !== 'system') {
+                        <span class="who">{{ m.role === 'user' ? 'You' : 'Ideate' }}</span>
+                      }
+                      @if (m.modelId) {
+                        <span class="chip">{{ m.modelId }}</span>
+                      }
+                      <time class="when" [attr.datetime]="m.createdAt">{{ chatWhen(m.createdAt) }}</time>
+                    </div>
+                    <div class="msg-actions">
+                      <button type="button" (click)="branchFrom(m); $event.stopPropagation()">Branch</button>
+                      <button type="button" (click)="reviseFrom(m); $event.stopPropagation()">Edit</button>
+                      <button type="button" (click)="archiveMsg(m); $event.stopPropagation()">Archive</button>
+                      @if (m.pathStatus === 'archived') {
+                        <button type="button" (click)="restoreMsg(m); $event.stopPropagation()">Restore</button>
+                      }
+                      <button type="button" (click)="challengeMsg(m); $event.stopPropagation()">Challenge</button>
+                      <button type="button" (click)="compareFrom(m); $event.stopPropagation()">Compare</button>
+                      <button type="button" (click)="inspectMsg(m); $event.stopPropagation()">Inspect</button>
+                      <button type="button" (click)="copyMsg(m); $event.stopPropagation()">Copy</button>
+                      <button type="button" (click)="annotateMsg(m, 'strike'); $event.stopPropagation()">Strike</button>
+                      <button type="button" (click)="annotateMsg(m, 'pin'); $event.stopPropagation()">Pin</button>
+                      <button type="button" (click)="annotateMsg(m, 'highlight'); $event.stopPropagation()">Highlight</button>
+                      <button type="button" (click)="annotateMsg(m, 'note'); $event.stopPropagation()">Note</button>
+                      <button type="button" (click)="annotateMsg(m, 'correction'); $event.stopPropagation()">Correct</button>
+                    </div>
+                    @if (m.editedFromId) {
+                      <span class="chip">Revision</span>
+                    }
+                    @if (m.role === 'assistant' && m.contextTokensIn && m.contextWindow) {
+                      <span class="chip">{{ m.contextTokensIn }} / {{ m.contextWindow }}</span>
+                    }
+                    @if (annotationFor(m.id).length) {
+                      <div class="ann-marks">
+                        @for (a of annotationFor(m.id); track a.id) {
+                          <span class="chip">{{ a.kind }}</span>
+                        }
+                      </div>
+                    }
+                    @if (cardsFor(m).length) {
+                      <div class="card-jumps">
+                        @for (c of cardsFor(m); track c.id) {
+                          <button type="button" class="linkish" (click)="openObject(c); $event.stopPropagation()">{{ c.displayId }}</button>
+                        }
+                      </div>
+                    }
+                    @if (chatText(m)) {
+                      <ideate-md [source]="chatText(m)" />
+                    }
+                    @if ((citations()[m.id] || []).length) {
+                      <div class="cite-chips">
+                        @for (c of citations()[m.id] || []; track c.id) {
+                          <a class="chip" [href]="c.url || '#'" target="_blank" rel="noopener">{{ c.title }}</a>
+                        }
+                      </div>
+                    }
+                    @if (messageAttachments(m.id).length) {
+                      <ideate-attachment-list
+                        [items]="messageAttachments(m.id)"
+                        [compact]="true"
+                        [canAdd]="false"
+                        [canRemove]="false"
+                      />
+                    }
+                  </article>
+                }
+                @if (waitingForReply()) {
+                  <article class="bubble bubble--ai bubble--pending" aria-live="polite" aria-busy="true">
+                    <div class="think">
+                      <span class="spin" aria-hidden="true"></span>
+                      <span>Thinking… {{ thinkElapsed() }}</span>
+                    </div>
+                  </article>
+                }
+              </div>
+            </div>
+            <div class="composer chat-page-composer">
+              @if (chatFrom(); as from) {
+                <div class="from-chip">
+                  <span>From {{ chatPathLabel() }}</span>
+                  <button type="button" (click)="clearChatFocus()" aria-label="Clear chat focus">×</button>
+                </div>
+              }
+              <div class="composer-controls">
+                <mt-select
+                  ariaLabel="Chat mode"
+                  [options]="modeOptions()"
+                  [value]="mode"
+                  (valueChange)="mode = $event + ''"
+                />
+                <input [(ngModel)]="provider" aria-label="Provider" placeholder="Provider" />
+                <input [(ngModel)]="modelId" aria-label="Model" placeholder="Model" />
+                <select [(ngModel)]="effort" aria-label="Effort">
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                </select>
+                <input [(ngModel)]="compareModelA" aria-label="Compare model A" placeholder="Model A" />
+                <input [(ngModel)]="compareModelB" aria-label="Compare model B" placeholder="Model B" />
+              </div>
+              @if (pendingFiles().length) {
+                <ul class="pending-files">
+                  @for (file of pendingFiles(); track file.name + $index; let i = $index) {
+                    <li>
+                      <span>{{ file.name }}</span>
+                      <button type="button" (click)="removePending(i)" aria-label="Remove file">×</button>
+                    </li>
+                  }
+                </ul>
+              }
+              <textarea [(ngModel)]="draft" [rows]="composerRows" [placeholder]="talkParentId() ? 'Continue from this turn' : composerPlaceholder(workspace()?.persona)" (keydown.control.enter)="send()"></textarea>
+              <p class="muted">Credit estimate: 1 NORMAL turn{{ searchOn ? ' + search' : '' }}.</p>
+              <div class="composer-actions">
+                <input #chatFiles type="file" hidden multiple [attr.accept]="acceptFiles" (change)="pickChatFiles($event)" />
+                <mt-button variant="icon" icon="attach_file" ariaLabel="Attach files" (clicked)="chatFiles.click()" />
+                <mt-button size="sm" variant="outlined" [label]="searchOn ? 'Search on' : 'Search'" (clicked)="searchOn = !searchOn" />
+                <mt-button size="sm" variant="outlined" label="Compare" (clicked)="startCompare()" />
+                <mt-button size="sm" variant="outlined" label="Export" (clicked)="exportPath()" />
+                <mt-button size="sm" variant="outlined" label="Builder" (clicked)="startBuilder()" />
+                <mt-button size="sm" variant="outlined" [label]="composerRows > 2 ? 'Shrink' : 'Expand'" (clicked)="toggleComposer()" />
+                <mt-button icon="send" [label]="'Send'" [disabled]="!canSend()" (clicked)="send()" />
+              </div>
+            </div>
+          </div>
+        } @else if (tab.kind === 'graph') {
           <div class="graph-tab">
             @if (isStudent()) {
               <ideate-student-home
@@ -344,141 +544,8 @@
         <h2>{{ rightTitle() }}</h2>
         <mt-button variant="icon" icon="close" size="sm" ariaLabel="Close tools" (clicked)="rightOpen.set(false); persistChrome()" />
       </div>
-      <div class="filter-drawer-content" [class.chat-pane]="rightTab() === 'chat'" #chatBody>
+      <div class="filter-drawer-content">
         @switch (rightTab()) {
-          @case ('chat') {
-            <div class="chat-thread">
-              <div class="talk-crumb">
-                <select
-                  class="talk-root-switch"
-                  aria-label="Talk root"
-                  [ngModel]="talkRootId()"
-                  (ngModelChange)="pickTalkRootById($event)"
-                >
-                  @for (root of talkRoots(); track root.id) {
-                    <option [value]="root.id">{{ root.title }}</option>
-                  }
-                </select>
-                <span class="path-crumb">
-                  @for (step of visibleChat(); track step.id) {
-                    <button type="button" class="linkish" (click)="openTalkNode(step)">{{ step.role === 'user' ? 'You' : 'Ideate' }}</button>
-                  }
-                </span>
-                <button type="button" class="linkish" (click)="openCenter('talk')">Map</button>
-                <button type="button" class="linkish" (click)="openCenter('brief')">Brief</button>
-                <select [(ngModel)]="captureType" aria-label="Capture type">
-                  <option value="thought">Thought</option>
-                  <option value="question">Question</option>
-                  <option value="concept">Concept</option>
-                  <option value="hypothesis">Hypothesis</option>
-                  <option value="evidence">Evidence</option>
-                </select>
-                <button type="button" class="linkish" (click)="captureSelection()">Capture</button>
-              </div>
-              @if (talkParentId()) {
-                <p class="branched">Branched from an earlier turn. The next send continues this fork.</p>
-              }
-              @if (reviseId) {
-                <div class="revise-box">
-                  <textarea [(ngModel)]="reviseDraft" rows="3" aria-label="Revise this turn"></textarea>
-                  <button type="button" (click)="saveRevision()">Save revision</button>
-                </div>
-              }
-              <label class="note-box">Note or correction
-                <input [(ngModel)]="noteDraft" aria-label="Note or correction text" />
-              </label>
-              @if (visibleChat().length === 0 && !waitingForReply()) {
-                <p class="chat-empty">Start a conversation. It stays with this workspace.</p>
-              }
-              @for (m of visibleChat(); track m.id) {
-                <article
-                  class="bubble"
-                  [class.bubble--you]="m.role === 'user'"
-                  [class.bubble--ai]="m.role === 'assistant'"
-                  [class.bubble--sys]="m.role === 'system'"
-                  [class.hl]="highlightedMsg() === m.id || isHighlighted(m.id)"
-                  [class.struck]="isStruck(m.id)"
-                  [class.pinned]="isPinned(m.id)"
-                  [class.archived]="m.pathStatus === 'archived'"
-                  [attr.id]="'msg-' + m.id"
-                  (click)="m.role === 'assistant' && inspectMsg(m)"
-                >
-                  <div class="meta">
-                    @if (m.role !== 'system') {
-                      <span class="who">{{ m.role === 'user' ? 'You' : 'Ideate' }}</span>
-                    }
-                    @if (m.modelId) {
-                      <span class="chip">{{ m.modelId }}</span>
-                    }
-                    <time class="when" [attr.datetime]="m.createdAt">{{ chatWhen(m.createdAt) }}</time>
-                  </div>
-                  <div class="msg-actions">
-                    <button type="button" (click)="branchFrom(m); $event.stopPropagation()">Branch</button>
-                    <button type="button" (click)="reviseFrom(m); $event.stopPropagation()">Edit</button>
-                    <button type="button" (click)="archiveMsg(m); $event.stopPropagation()">Archive</button>
-                    @if (m.pathStatus === 'archived') {
-                      <button type="button" (click)="restoreMsg(m); $event.stopPropagation()">Restore</button>
-                    }
-                    <button type="button" (click)="challengeMsg(m); $event.stopPropagation()">Challenge</button>
-                    <button type="button" (click)="compareFrom(m); $event.stopPropagation()">Compare</button>
-                    <button type="button" (click)="inspectMsg(m); $event.stopPropagation()">Inspect</button>
-                    <button type="button" (click)="copyMsg(m); $event.stopPropagation()">Copy</button>
-                    <button type="button" (click)="annotateMsg(m, 'strike'); $event.stopPropagation()">Strike</button>
-                    <button type="button" (click)="annotateMsg(m, 'pin'); $event.stopPropagation()">Pin</button>
-                    <button type="button" (click)="annotateMsg(m, 'highlight'); $event.stopPropagation()">Highlight</button>
-                    <button type="button" (click)="annotateMsg(m, 'note'); $event.stopPropagation()">Note</button>
-                    <button type="button" (click)="annotateMsg(m, 'correction'); $event.stopPropagation()">Correct</button>
-                  </div>
-                  @if (m.editedFromId) {
-                    <span class="chip">Revision</span>
-                  }
-                  @if (m.role === 'assistant' && m.contextTokensIn && m.contextWindow) {
-                    <span class="chip">{{ m.contextTokensIn }} / {{ m.contextWindow }}</span>
-                  }
-                  @if (annotationFor(m.id).length) {
-                    <div class="ann-marks">
-                      @for (a of annotationFor(m.id); track a.id) {
-                        <span class="chip">{{ a.kind }}</span>
-                      }
-                    </div>
-                  }
-                  @if (cardsFor(m).length) {
-                    <div class="card-jumps">
-                      @for (c of cardsFor(m); track c.id) {
-                        <button type="button" class="linkish" (click)="openObject(c); $event.stopPropagation()">{{ c.displayId }}</button>
-                      }
-                    </div>
-                  }
-                  @if (chatText(m)) {
-                    <ideate-md [source]="chatText(m)" />
-                  }
-                  @if ((citations()[m.id] || []).length) {
-                    <div class="cite-chips">
-                      @for (c of citations()[m.id] || []; track c.id) {
-                        <a class="chip" [href]="c.url || '#'" target="_blank" rel="noopener">{{ c.title }}</a>
-                      }
-                    </div>
-                  }
-                  @if (messageAttachments(m.id).length) {
-                    <ideate-attachment-list
-                      [items]="messageAttachments(m.id)"
-                      [compact]="true"
-                      [canAdd]="false"
-                      [canRemove]="false"
-                    />
-                  }
-                </article>
-              }
-              @if (waitingForReply()) {
-                <article class="bubble bubble--ai bubble--pending" aria-live="polite" aria-busy="true">
-                  <div class="think">
-                    <span class="spin" aria-hidden="true"></span>
-                    <span>Thinking… {{ thinkElapsed() }}</span>
-                  </div>
-                </article>
-              }
-            </div>
-          }
           @case ('insights') {
             @for (row of insightRows(); track row.id) {
               <button type="button" class="insight-row" (click)="row.objectId && openById(row.objectId)">
@@ -523,55 +590,6 @@
           }
         }
       </div>
-      @if (rightTab() === 'chat') {
-        <div class="filter-drawer-footer composer">
-          @if (chatFrom(); as from) {
-            <div class="from-chip">
-              <span>From {{ chatPathLabel() }}</span>
-              <button type="button" (click)="clearChatFocus()" aria-label="Clear chat focus">×</button>
-            </div>
-          }
-          <div class="composer-controls">
-            <mt-select
-              ariaLabel="Chat mode"
-              [options]="modeOptions()"
-              [value]="mode"
-              (valueChange)="mode = $event + ''"
-            />
-            <input [(ngModel)]="provider" aria-label="Provider" placeholder="Provider" />
-            <input [(ngModel)]="modelId" aria-label="Model" placeholder="Model" />
-            <select [(ngModel)]="effort" aria-label="Effort">
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
-            </select>
-            <input [(ngModel)]="compareModelA" aria-label="Compare model A" placeholder="Model A" />
-            <input [(ngModel)]="compareModelB" aria-label="Compare model B" placeholder="Model B" />
-          </div>
-          @if (pendingFiles().length) {
-            <ul class="pending-files">
-              @for (file of pendingFiles(); track file.name + $index; let i = $index) {
-                <li>
-                  <span>{{ file.name }}</span>
-                  <button type="button" (click)="removePending(i)" aria-label="Remove file">×</button>
-                </li>
-              }
-            </ul>
-          }
-          <textarea [(ngModel)]="draft" [rows]="composerRows" [placeholder]="talkParentId() ? 'Continue from this turn' : composerPlaceholder(workspace()?.persona)" (keydown.control.enter)="send()"></textarea>
-          <p class="muted">Credit estimate: 1 NORMAL turn{{ searchOn ? ' + search' : '' }}.</p>
-          <div class="composer-actions">
-            <input #chatFiles type="file" hidden multiple [attr.accept]="acceptFiles" (change)="pickChatFiles($event)" />
-            <mt-button variant="icon" icon="attach_file" ariaLabel="Attach files" (clicked)="chatFiles.click()" />
-            <mt-button size="sm" variant="outlined" [label]="searchOn ? 'Search on' : 'Search'" (clicked)="searchOn = !searchOn" />
-            <mt-button size="sm" variant="outlined" label="Compare" (clicked)="startCompare()" />
-            <mt-button size="sm" variant="outlined" label="Export" (clicked)="exportPath()" />
-            <mt-button size="sm" variant="outlined" label="Builder" (clicked)="startBuilder()" />
-            <mt-button size="sm" variant="outlined" [label]="composerRows > 2 ? 'Shrink' : 'Expand'" (clicked)="toggleComposer()" />
-            <mt-button icon="send" [label]="'Send'" [disabled]="!canSend()" (clicked)="send()" />
-          </div>
-        </div>
-      }
       <ideate-drawer-resize
         edge="right"
         [width]="shell.rightDrawerWidth()"
@@ -583,12 +601,6 @@
 
   <nav class="nav-bar right-nav-bar" role="navigation" aria-label="Workspace tools">
     <ul class="nav-menu">
-      <li>
-        <button type="button" class="nav-icon-btn" [class.active]="rightOpen() && rightTab() === 'chat'" title="Chat" (click)="selectRight('chat')">
-          <mt-icon name="chat" [size]="14" />
-          <span class="btn-label">Chat</span>
-        </button>
-      </li>
       <li>
         <button type="button" class="nav-icon-btn" [class.active]="rightOpen() && rightTab() === 'insights'" title="Insights" (click)="selectRight('insights')">
           <mt-icon name="bolt" [size]="14" />

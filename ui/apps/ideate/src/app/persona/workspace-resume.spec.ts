@@ -39,4 +39,16 @@ describe('workspace-resume', () => {
       talkMapCamera: { x: 12, y: 8, scale: 0.9 },
     });
   });
+
+  it('defaults a missing center tab to chat', () => {
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+    } as Storage;
+    store.set(talkResumeStorageKey('ws1'), JSON.stringify({ centerKinds: [], talkRootId: null, talkTipId: null }));
+    expect(readTalkResume(storage, 'ws1')?.activeCenter).toBe('chat');
+  });
 });

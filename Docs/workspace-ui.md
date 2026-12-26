@@ -1,6 +1,6 @@
 # Workspace UI concept
 
-The workspace **mimics a VS Code window**: three columns, a collapsible bottom tools strip, editor tabs in the center. Thinking happens in the graph and the transcript, not on a project-management dashboard.
+The workspace **mimics a VS Code window**: three columns, a collapsible bottom tools strip, editor tabs in the center. Thinking starts in **Chat**. The graph remains the idea store and is one tab away. The left drawer holds project metrics, not the conversation.
 
 Visual chrome follows the **MoneyTree** workstation: `--mt-*` tokens, appearance (color mode, family, accent, type, frosted glass), 3rem header and footer, 48px icon rails, and side drawers. Ideate keeps that density. It does not copy MoneyTree’s trading screens.
 
@@ -10,7 +10,7 @@ Home is **continue or start**, not a usage dashboard.
 
 - Continue: recent workspaces and any that need attention.
 - Clusters: named folders on Home. Click a folder to filter the table. Assign a workspace to a folder from the table row. Rename or delete a folder from Home. Import chat asks for a persona, lets you confirm each proposed talk, and can split selected talks into separate workspaces.
-- All workspaces: a compact table (name, persona, status, objects). Token counts stay on Settings → Usage and in the footer.
+- All workspaces: a compact table (name, persona, status, objects). Account-level token counts stay on Settings → Usage and in the footer. Inside a workspace, the left **Metrics** drawer shows that project’s tokens, time, questions, and citations.
 - Start: a question plus a **required persona**. Nothing is pre-selected. The workspace is named from the question, then Chat runs the first Explore turn. Home can also start with **Prompt Builder**; that turn writes no cards and the built prompt lands unsent in the composer.
 
 Credits and estimated INR stay in the footer strip.
@@ -26,14 +26,14 @@ That mockup is **not** the layout. Do not ship node-count heroes, “graph healt
 ```text
 ┌─ App title bar (fixed)  Workspace · persona · version     🔍 Search (top right) ─┐
 │ LEFT DRAWER          │ CENTER                        │ RIGHT DRAWER             │
-│ ┌ header (fixed) ──┐ │ Tabs: Graph | H-017 | Doc…    │ ┌ header (fixed) ──────┐ │
-│ │ workspace · «    │ │                               │ │ Chat · Explore · «   │ │
-│ ├ body (scroll) ───┤ │  GRAPH or document tab        │ ├ body (scroll) ───────┤ │
-│ │ ▾ Objects        │ │                               │ │ 14:02 You            │ │
-│ │ ▾ Documents      │ ├─ Bottom panel (collapsible) ──┤ │ 14:02 Ideate         │ │
-│ │ ▾ Branches       │ │ Timeline | Review | Jobs | …  │ │ …                    │ │
+│ ┌ header (fixed) ──┐ │ Tabs: Chat | Graph | H-017…   │ ┌ header (fixed) ──────┐ │
+│ │ Metrics · «      │ │                               │ │ Inspector · «        │ │
+│ ├ body (scroll) ───┤ │  CHAT (default) or Graph      │ ├ body (scroll) ───────┤ │
+│ │ Input tokens     │ │  transcript + composer        │ │ selected card peek   │ │
+│ │ Output tokens    │ ├─ Bottom panel (collapsible) ──┤ │                       │ │
+│ │ Time · questions │ │ Timeline | Review | Jobs | …  │ │                       │ │
 │ ├ footer (fixed) ──┤ │                               │ ├ footer (fixed) ──────┤ │
-│ │ Settings · + New │ │                               │ │ composer / actions   │ │
+│ │ Settings         │ │                               │ │ Inspect shortcuts    │ │
 │ └──────────────────┘ │                               │ └──────────────────────┘ │
 └──────────────────────┴───────────────────────────────┴──────────────────────────┘
 ```
@@ -42,13 +42,13 @@ Left and right are **collapsible drawers** (not undocked windows). Each drawer i
 
 | IDE region | Ideate |
 | --- | --- |
-| Activity bar + explorer | **Left drawer** — tree (Objects, Documents, Branches, Reports, Talk). |
-| Editor group | **Center** — Graph tab (default, not closable); Talk, Brief, Compare; object pages; **document tabs**. |
+| Activity bar + explorer | **Left drawer** — **Metrics** (default), plus Objects, Documents, Branches, Reports, Talk trees. |
+| Editor group | **Center** — **Chat** tab (default, not closable); **Graph** tab (toggle / second page, not closable); Talk, Brief, Compare; object pages; **document tabs**. |
 | Panel (Terminal) | **Bottom tools** — Timeline, Review, Jobs, Problems. |
-| Secondary sidebar | **Right drawer** — Chat (and Insights / Inspector / Outline). |
+| Secondary sidebar | **Right drawer** — Insights and Inspector. Chat is not a drawer. |
 | Title bar search | **Global Search**, top right — not a left-nav item. |
 
-The page is the graph. Chat is an input method (Explore), persisted in full as a talk tree. Talk, Brief, and Compare are extra center tabs. Agents stay off the top-level nav. Talk branch, revise, and archive write Timeline events. Compare asks for a credit estimate before it starts. Workspace Settings holds AI, instructions, skills, watches, and compare policy. Skills and watches can be enabled, disabled, or deleted. Chat capture uses an existing card type. Note and correction annotations keep the original wording.
+The landing page is **Chat**. Graph is a persistent second tab and a Chat | Graph toggle. Chat is persisted in full as a talk tree. Talk, Brief, and Compare are extra center tabs. Agents stay off the top-level nav. Talk branch, revise, and archive write Timeline events. Compare asks for a credit estimate before it starts. Workspace Settings holds AI, instructions, skills, watches, and compare policy. Skills and watches can be enabled, disabled, or deleted. Chat capture uses an existing card type. Note and correction annotations keep the original wording.
 
 ## Profile, theming, and polish
 
@@ -56,7 +56,7 @@ Account **Profile** (`/profile`) is the canonical appearance surface: color mode
 
 New surfaces use `--mt-*` and `--ideate-*` tokens, empty/loading/error states, 48px icon hits, `--mt-primary` focus rings, and 120–180ms motion that honors `prefers-reduced-motion`. Chat shows distinct bubbles, model chips, citation chips, annotation marks, and Thinking with elapsed time. Talk-map nodes stay quieter than idea cards.
 
-On first open, the Objects drawer and Chat drawer are both open. The persona question strip stays collapsed to one line so the canvas remains the page. Auto-zoom keeps cards readable; Fit still shows the whole graph. Workspace and Home retry a failed API load and show Loading graph or Loading talk until the first snapshot arrives. A failed open stays on the workspace with Retry instead of bouncing Home.
+On first open, the **Chat** tab and the left **Metrics** drawer are both open. The right drawer stays closed until Inspect or Insights. The persona question strip stays collapsed to one line on the Graph tab. Auto-zoom keeps cards readable; Fit still shows the whole graph. Workspace and Home retry a failed API load and show Loading graph or Loading talk until the first snapshot arrives. A failed open stays on the workspace with Retry instead of bouncing Home.
 
 ## Drawers (left and right)
 
@@ -64,25 +64,27 @@ Implement both sides as the same **drawer** primitive (Angular: overlay-free sid
 
 | Slot | Behavior |
 | --- | --- |
-| **Header** | Position sticky / flex-none. Title, collapse control, context (workspace on the left; Chat / Insights / Inspector / Outline + mode on the right). Never scrolls. |
-| **Body** | `overflow-y: auto`. This is the only scrolling region in the drawer. Tree (left) or message list / insight list (right). |
-| **Footer** | Flex-none, pinned to the **bottom of the drawer**. Actions that must stay visible (Settings, + New; Chat composer). Never scrolls under the body. |
+| **Header** | Position sticky / flex-none. Title, collapse control, context (Metrics / Objects / Documents on the left; Insights / Inspector on the right). Never scrolls. |
+| **Body** | `overflow-y: auto`. This is the only scrolling region in the drawer. Metrics or tree (left); insight list or inspector (right). |
+| **Footer** | Flex-none, pinned to the **bottom of the drawer**. Actions that must stay visible (Settings, + New thought on Objects). Chat composer lives on the **center Chat tab**, not in a drawer. |
 
 Collapsed: width → icon rail (~48px). Header/footer still exist as icon-only (collapse/expand, Chat vs Insights). The center editor grows. Persist open/closed + width per account.
 
 Independent: collapsing left does not close right, and the reverse.
 
-## Left drawer (collapsible tree)
+## Left drawer (metrics and trees)
 
-The drawer **body** is an **explorer tree** (VS Code folder view), not a flat icon list of destinations. Roots expand and collapse. The user creates and renames folders where that root allows it (Documents always; Objects may group by type automatically).
+The default left drawer is **Metrics** for this workspace: input tokens, output tokens, total tokens, model calls, estimated cost, last-turn time, total model time, conversation span, question count, replies, citations, cards, and open questions. Recent model calls list when, model, in, and out. This is a compact project strip, not a Home dashboard.
+
+The other left-rail items open **explorer trees** (VS Code folder view). Roots expand and collapse. The user creates and renames folders where that root allows it (Documents always; Objects may group by type automatically). Chat does not live in the left drawer.
 
 **Search is not a row here.**
 
 | Slot | Content |
 | --- | --- |
-| **Header (fixed)** | Current workspace name / switcher. Collapse «. Optional filter on the tree (local, not Global Search). |
-| **Body (scroll)** | The tree below. |
-| **Footer (fixed)** | **+ New thought**. Settings stays on the left icon rail. |
+| **Header (fixed)** | Current drawer title (Metrics, Objects, …). Collapse «. Optional filter on a tree (local, not Global Search). |
+| **Body (scroll)** | Metrics by default; otherwise the tree below. |
+| **Footer (fixed)** | **+ New thought** on Objects. Settings stays on the left icon rail. |
 
 ```text
 ▾ Objects                            ← body only; workspace name is the header
@@ -102,6 +104,7 @@ The drawer **body** is an **explorer tree** (VS Code folder view), not a flat ic
 
 | Root | Tree of | Click / open |
 | --- | --- | --- |
+| **Metrics** | This workspace’s tokens, time, questions, citations, and recent model calls. | Read-only. Settings → Usage still holds the full ledger. |
 | **Objects** | Cards (auto-grouped by type; optional user folders later). | Single-click: focus camera on the graph. Double-click / Enter: [full object page](#full-object-page) tab. |
 | **Documents** | User-built folders + items. Items are usually **links** to SharePoint / OneDrive / a DMS (or a stored file). Engagement-scoped. | If the user **may access** it: open a **document tab** in the center. If not: omit from the tree or show locked — never open. |
 | **Branches** | Mainstream and overlays. | Switch branch / show overlay. |
@@ -136,15 +139,34 @@ Focus or Enter opens the jump palette (`Ctrl/Cmd+P`). It searches this workspace
 
 Keyboard: `Ctrl/Cmd+P` / `Ctrl/Cmd+Shift+F` as in VS Code is the target. Results never leak items the user cannot access.
 
-## Center: graph + editor tabs
+## Center: Chat + Graph + editor tabs
 
 The middle column is an **editor group**, not a dashboard.
 
-- Default tab: **Graph** — zoomable, pannable [ngDiagram](https://www.ngdiagram.dev/) canvas.
-- Selecting a card highlights it. **Click / Enter** opens a new tab with the [full object page](#full-object-page) (does not destroy the Graph tab).
+- Default tab: **Chat** — full transcript, talk-root switcher, and composer. Not closable.
+- Second tab: **Graph** — zoomable, pannable [ngDiagram](https://www.ngdiagram.dev/) canvas. Toggle Chat | Graph in the tab bar. Not closable.
+- Selecting a card highlights it. **Click / Enter** opens a new tab with the [full object page](#full-object-page) (does not destroy Chat or Graph).
 - Opening a **Document** tree item opens another tab (preview or source launch), subject to ACL.
-- Global Search (header) pans the Graph tab and/or focuses an existing object or document tab.
+- Global Search (header) can open Graph and pan to a card, and/or focus an existing object or document tab.
 - User and AI may edit the graph while Chat is running.
+
+### Chat tab
+
+Chat is a **center page**, not a left or right drawer.
+
+```text
+┌ Chat · Explore · Terra ─────────────────────────────────┐
+│ Talk root ▾   path crumbs   Map  Brief  Capture         │
+│ 14:02  You                                              │
+│        Can the optical engine fit?                      │
+│ 14:02  Ideate                                           │
+│        Created H-017, C-041…                            │
+├ composer ───────────────────────────────────────────────┤
+│ [ Mode ▾ ]  Message…                         📎   Send  │
+└─────────────────────────────────────────────────────────┘
+```
+
+Sending a turn materializes cards. Each card stores **this user message + this assistant message**. From a card, **Open in Chat** returns to the Chat tab and scrolls to both sides of that turn.
 
 ### Graph cards (nodes)
 
@@ -196,7 +218,7 @@ A complete reading surface (editor tab or route `/workspaces/:id/objects/:id`):
 
 The transcript still holds *what was said*. The object page holds *the idea as materialized*. If the user edited the graph, HEAD may differ from the original model text; show a diff.
 
-Closing the tab returns to Graph. The card on the canvas still shows only the short summary.
+Closing the tab returns to Chat (or Graph if that was the previous tab). The card on the canvas still shows only the short summary.
 
 ## Bottom panel (collapsible)
 
@@ -211,35 +233,18 @@ Same role as VS Code **Terminal / Problems**: tools that support the graph, not 
 
 Collapsed: a thin bar (status + last job). Expanded: steals height from the canvas, never the left/right rails unless the window is tiny.
 
-Do not put Chat here. Chat is the **right drawer**.
+Do not put Chat here. Chat is the **center landing tab**.
 
 ## Right drawer (collapsible)
 
-Same drawer primitive as the left: **fixed header**, **scrolling body**, **fixed footer**. Vertical items (Chat, Insights, Inspector, Outline) live in the header (tabs or a compact switcher). Exactly one body is shown. Collapse the drawer to an icon rail.
+Same drawer primitive as the left: **fixed header**, **scrolling body**, **fixed footer**. Insights and Inspector live on the right rail. Exactly one body is shown. Collapse the drawer to an icon rail. Chat is not a right-drawer item.
 
 | Item | Body (scroll) | Footer (fixed) |
 | --- | --- | --- |
-| **Chat** | Timestamped turns, oldest → newest. Click a message → cards it created. File chips under messages that have attachments. | **Composer** (mode + paperclip + message + Send). Never scrolls off. |
 | Insights | Contradictions, new links, and failed writes, with the listed object ids. | Jump to the first listed card. |
 | Inspector | Fields of the selected card (peek), plus attachments on this card. | Attach / change type shortcuts. Full essay remains the object **tab**. |
 
-Chat (required):
-
-```text
-┌ header (fixed)  Chat · Explore · Terra · « ─┐
-│ body (scroll)                                 │
-│ 14:02  You                                    │
-│        Can the optical engine fit?            │
-│ 14:02  Ideate                                 │
-│        Created H-017, C-041…                  │
-├ footer (fixed) ───────────────────────────────┤
-│ [ Mode ▾ ]  Message…              📎   Send  │
-└───────────────────────────────────────────────┘
-```
-
-The composer paperclip uploads files to Ideate’s local workspace store, then the turn sends their ids. Bytes stay on disk; the model receives **capped text extracts** (and images only if the provider is multimodal). Documents in the left tree remain SharePoint-class **URL links**.
-
-Sending a turn materializes cards. Each card stores **this user message + this assistant message**. From a card, **Open in Chat** scrolls the **body** to both sides of that turn; the footer composer stays put.
+The Chat composer paperclip uploads files to Ideate’s local workspace store, then the turn sends their ids. Bytes stay on disk; the model receives **capped text extracts** (and images only if the provider is multimodal). Documents in the left tree remain SharePoint-class **URL links**.
 
 Do not use a floating chat button as the primary conversation UI.
 
@@ -254,7 +259,7 @@ Keep the *product* rules; they attach to this chrome.
 - Persona changes language and default Insight/Review weight, not the three-pane grid.
 - Resume = same workspace + graph + transcript. Closing the browser does not end the investigation.
 
-Home is not a separate dashboard. “Continue the idea” = last Graph camera + Chat scroll position + last open object tabs.
+Home is not a separate dashboard. “Continue the idea” = last Chat tab (or Graph if that was open) + Chat scroll position + last Graph camera + last open object tabs.
 
 | Persona | Graph focus / Chat default |
 | --- | --- |
@@ -262,14 +267,14 @@ Home is not a separate dashboard. “Continue the idea” = last Graph camera + 
 | Researcher | Live hypothesis or theory version; Research / Review |
 | Inventor | Binding constraint or architecture version; Challenge / Create |
 
-Inventory counts belong in Outline or Objects tree — not a hero widget.
+Inventory counts belong in the left Metrics drawer or Objects tree — not a Home hero widget.
 
 ## First Angular surfaces (when we scaffold)
 
 1. Angular 22 **PWA** three-pane shell: **left and right collapsible drawers** (fixed header + footer, scrolling body), editor tabs, collapsible bottom. Desktop/tablet; not a phone authoring layout.
-2. Graph tab: ngDiagram, one card component per type (header / summary body / footer tags), zoom/pan.
-3. Click card → object tab with **full AI body**.
-4. Chat: timestamped transcript + bottom composer; turns persist; objects appear on the graph.
+2. Chat tab (default): timestamped transcript + bottom composer; turns persist; objects appear on the graph.
+3. Graph tab: ngDiagram, one card component per type (header / summary body / footer tags), zoom/pan.
+4. Click card → object tab with **full AI body**.
 5. Header Search (objects + permitted documents).
 6. Documents tree + ACL’d document tabs.
 7. Bottom Timeline + Problems; Insights rail.

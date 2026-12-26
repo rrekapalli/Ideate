@@ -11,7 +11,7 @@ export interface TalkMapCamera {
 
 export interface WorkspaceTalkResume {
   centerKinds: Array<'talk' | 'brief' | 'compare'>;
-  activeCenter: 'graph' | 'talk' | 'brief' | 'compare' | 'settings';
+  activeCenter: 'chat' | 'graph' | 'talk' | 'brief' | 'compare' | 'settings';
   talkRootId: string | null;
   talkTipId: string | null;
   talkMapCamera: TalkMapCamera | null;
@@ -39,7 +39,7 @@ export function readTalkResume(storage: Storage, workspaceId: string): Workspace
     const camera = v.talkMapCamera;
     return {
       centerKinds: kinds,
-      activeCenter: active === 'talk' || active === 'brief' || active === 'compare' || active === 'settings' ? active : 'graph',
+      activeCenter: active === 'chat' || active === 'graph' || active === 'talk' || active === 'brief' || active === 'compare' || active === 'settings' ? active : 'chat',
       talkRootId: typeof v.talkRootId === 'string' ? v.talkRootId : null,
       talkTipId: typeof v.talkTipId === 'string' ? v.talkTipId : null,
       talkMapCamera:

@@ -16,7 +16,7 @@ Every tool stores information differently. Nothing understands how ideas connect
 
 **Ideate** is a multi-tenant Angular SaaS workspace where a person (or team) grows an **idea graph**.
 
-The user can think in natural language. The system extracts and maintains first-class objects, relationships, confidence, provenance, and versions. AI collaborates over that graph instead of answering in a disposable chat. Talk can fork, compare, and archive. A workspace brief is generated from cards. The graph remains the page.
+The user can think in natural language. The system extracts and maintains first-class objects, relationships, confidence, provenance, and versions. AI collaborates over that graph instead of answering in a disposable chat. Talk can fork, compare, and archive. A workspace brief is generated from cards. Opening a workspace lands on **Chat**; the graph is a second tab and remains the idea store.
 
 ## Users and personas
 
@@ -137,7 +137,7 @@ That is epistemic literacy.
 
 ## Workspace home
 
-The opening screen should not look like a project-management dashboard. Account home is **continue or start**: recent workspaces, then a question with a required persona. Inside a workspace it should look like a **VS Code–style thinking IDE**: graph in the center, Chat on the right, tools below. Visual chrome follows MoneyTree (tokens, appearance, header/footer, icon rails). See [workspace-ui.md](./workspace-ui.md).
+The opening screen should not look like a project-management dashboard. Account home is **continue or start**: recent workspaces, then a question with a required persona. Inside a workspace it should look like a **VS Code–style thinking IDE**: **Chat** in the center by default, Graph as a toggle or second tab, project metrics in the left drawer, tools below. Visual chrome follows MoneyTree (tokens, appearance, header/footer, icon rails). See [workspace-ui.md](./workspace-ui.md).
 
 A workspace remembers:
 

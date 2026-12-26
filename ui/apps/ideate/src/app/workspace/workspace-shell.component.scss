@@ -249,6 +249,47 @@ $right-drawer-width: 320px;
   height: 100%;
 }
 
+.chat-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  background: color-mix(in srgb, var(--surface-ground, #f4f4f5) 70%, var(--mt-surface-card));
+}
+
+.chat-page-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.75rem 1rem 0.9rem;
+}
+
+.chat-page .chat-thread {
+  max-width: 52rem;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.chat-page .bubble {
+  max-width: min(42rem, 92%);
+}
+
+.chat-page-composer {
+  flex: none;
+  padding: 0.55rem 1rem 0.7rem;
+  border-top: 1px solid var(--mt-surface-border);
+  background: var(--mt-surface-card, var(--surface-card));
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.tabs button.tab-toggle {
+  margin-left: auto;
+  color: var(--mt-primary);
+  font-weight: 650;
+}
+
 .graph-tab ideate-graph-canvas {
   flex: 1 1 auto;
   min-height: 0;
@@ -742,6 +783,8 @@ $right-drawer-width: 320px;
 }
 
 .talk-crumb { font-size: var(--mt-fs-sm); color: var(--mt-text-muted); margin-bottom: 0.35rem; }
+.talk-crumb .path-crumb { display: inline-flex; flex-wrap: wrap; gap: 0.2rem; align-items: center; max-width: 100%; }
+.talk-crumb .linkish { padding: 0; }
 .branched { margin: 0 0 0.4rem; font-size: var(--mt-fs-sm); color: var(--mt-primary); }
 .msg-actions { opacity: 0; transition: opacity 140ms ease; }
 .bubble:hover .msg-actions, .bubble:focus-within .msg-actions { opacity: 1; }

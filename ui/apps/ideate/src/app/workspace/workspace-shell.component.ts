@@ -46,6 +46,7 @@ import { ancestorPath } from './chat-context';
 import { SettingsPageComponent } from './settings-page.component';
 import { TalkMapComponent } from './talk-map.component';
 import { TalkTreeComponent } from './talk-tree.component';
+import { WorkspaceMetricsComponent } from './workspace-metrics.component';
 import { BriefPageComponent } from './brief-page.component';
 import { ComparePageComponent } from './compare-page.component';
 import { TypeGlyphComponent } from '../shared/type-glyph.component';
@@ -83,6 +84,7 @@ import { readResume, readTalkResume, writeResume, writeTalkResume, type TalkMapC
 import { INCLUDE_USER_NOTE_IN_AI_KEY, USER_NOTE_KEY, cardUserNote, includeCardNoteInAi } from '../cards/card-note';
 
 type EditorTab =
+  | { kind: 'chat' }
   | { kind: 'graph' }
   | { kind: 'object'; object: IdeaObject }
   | { kind: 'document'; item: DocumentItem }
@@ -94,8 +96,8 @@ type EditorTab =
   | { kind: 'compare' }
   | { kind: 'document-preview'; title: string; markdown: string };
 
-type LeftTab = 'objects' | 'documents' | 'branches' | 'reports' | 'talk';
-type RightTab = 'chat' | 'inspector' | 'insights';
+type LeftTab = 'metrics' | 'objects' | 'documents' | 'branches' | 'reports' | 'talk';
+type RightTab = 'inspector' | 'insights';
 type BottomTab = 'timeline' | 'review' | 'jobs' | 'problems';
 
 type InsightRow = {
@@ -108,7 +110,7 @@ type InsightRow = {
 
 @Component({
   selector: 'ideate-workspace-shell',
-  imports: [FormsModule, MtButtonComponent, MtCheckboxComponent, MtDialogComponent, MtIconComponent, MtSelectComponent, GraphCanvasComponent, ObjectPageComponent, ObjectsTreeComponent, DocsTreeComponent, BranchesTreeComponent, ReportsTreeComponent, ReportPageComponent, DrawerResizeComponent, MdViewComponent, SettingsPageComponent, TypeGlyphComponent, AttachmentListComponent, StudentHomeComponent, InventorHomeComponent, ExplorerHomeComponent, ProductHomeComponent, TalkMapComponent, TalkTreeComponent, BriefPageComponent, ComparePageComponent],
+  imports: [FormsModule, MtButtonComponent, MtCheckboxComponent, MtDialogComponent, MtIconComponent, MtSelectComponent, GraphCanvasComponent, ObjectPageComponent, ObjectsTreeComponent, DocsTreeComponent, BranchesTreeComponent, ReportsTreeComponent, ReportPageComponent, DrawerResizeComponent, MdViewComponent, SettingsPageComponent, TypeGlyphComponent, AttachmentListComponent, StudentHomeComponent, InventorHomeComponent, ExplorerHomeComponent, ProductHomeComponent, TalkMapComponent, TalkTreeComponent, BriefPageComponent, ComparePageComponent, WorkspaceMetricsComponent],
   templateUrl: './workspace-shell.component.html',
   styleUrl: './workspace-shell.component.scss',
 })
@@ -185,10 +187,10 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   credits = signal(0);
   usageMinor = signal(0);
   usage = signal<UsageRollup | null>(null);
-  tabs = signal<EditorTab[]>([{ kind: 'graph' }]);
+  tabs = signal<EditorTab[]>([{ kind: 'chat' }, { kind: 'graph' }]);
   activeTab = signal(0);
-  rightOpen = signal(true);
-  rightTab = signal<RightTab>('chat');
+  rightOpen = signal(false);
+  rightTab = signal<RightTab>('inspector');
   bottomOpen = signal(false);
   bottomTab = signal<BottomTab>('timeline');
   inspected = signal<IdeaObject | null>(null);
@@ -317,7 +319,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
 
   explorerTab(): LeftTab {
     const d = this.shell.leftDrawer();
-    return d === 'documents' || d === 'branches' || d === 'reports' || d === 'talk' ? d : 'objects';
+    return d === 'objects' || d === 'documents' || d === 'branches' || d === 'reports' || d === 'talk' ? d : 'metrics';
   }
 
   ngOnDestroy() {
@@ -384,8 +386,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
       ev.preventDefault();
       this.openTalkNode(next);
       if (ev.key === 'Enter') {
-        this.rightTab.set('chat');
-        this.rightOpen.set(true);
+        this.openChatCenter();
       }
     }
   }
@@ -444,6 +445,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   }
 
   tabKey(tab: EditorTab): string {
+    if (tab.kind === 'chat') return 'chat';
     if (tab.kind === 'graph') return 'graph';
     if (tab.kind === 'settings') return 'settings';
     if (tab.kind === 'talk') return 'talk';
@@ -459,6 +461,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   }
 
   tabLabel(tab: EditorTab): string {
+    if (tab.kind === 'chat') return 'Chat';
     if (tab.kind === 'graph') return 'Graph';
     if (tab.kind === 'settings') return 'Settings';
     if (tab.kind === 'talk') return 'Talk';
@@ -782,6 +785,9 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
 
   closeTab(i: number) {
     const closing = this.tabs()[i];
+    if (closing?.kind === 'chat' || closing?.kind === 'graph') {
+      return;
+    }
     if (closing?.kind === 'attachment') {
       this.dropAttachmentPreview(closing.attachment.id);
     }
@@ -793,8 +799,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   }
 
   focusObject(object: IdeaObject) {
-    this.activeTab.set(0);
-    this.syncSettingsNav();
+    this.openGraphCenter();
     this.setChatContext(object);
     window.setTimeout(() => this.canvas?.focus(object.id), 0);
   }
@@ -909,8 +914,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
 
   jumpChat(object: IdeaObject) {
     this.setChatContext(object);
-    this.rightTab.set('chat');
-    this.rightOpen.set(true);
+    this.openChatCenter();
     this.persistChrome();
     const userId = object.sourceUserMessageId;
     const asstId = object.sourceAssistantMessageId;
@@ -975,7 +979,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
 
   private loadCitations(messages: TranscriptMessage[]) {
     for (const m of messages) {
-      if (m.role === 'assistant' && m.searchUsed) {
+      if (m.role === 'assistant') {
         this.api.citations(this.workspaceId, m.id).subscribe((c) => {
           this.citations.update((cur) => ({ ...cur, [m.id]: c }));
         });
@@ -1110,7 +1114,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
 
   openBranch(branch: WorkspaceBranch) {
     this.activeBranchId.set(branch.id);
-    this.activeTab.set(0);
+    this.openGraphCenter();
     this.activeReportVersionId.set(null);
     this.reloadAll();
   }
@@ -1371,7 +1375,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   pickSearchObject(object: IdeaObject) {
     this.searchOpen.set(false);
     this.openObject(object);
-    this.activeTab.set(0);
+    this.openGraphCenter();
     queueMicrotask(() => this.canvas?.focus(object.id));
   }
 
@@ -1408,15 +1412,16 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
         return 'Reports';
       case 'talk':
         return 'Talk';
-      default:
+      case 'objects':
         return 'Objects';
+      default:
+        return 'Metrics';
     }
   }
 
   rightTitle(): string {
-    if (this.rightTab() === 'inspector') return 'Inspector';
     if (this.rightTab() === 'insights') return 'Insights';
-    return 'Chat';
+    return 'Inspector';
   }
 
   private pushShell() {
@@ -1459,8 +1464,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   onPracticeGap(gap: PracticeGap) {
     this.mode = 'practice';
     this.focusObject(gap.object);
-    this.rightTab.set('chat');
-    this.rightOpen.set(true);
+    this.openChatCenter();
     this.persistChrome();
   }
 
@@ -1509,8 +1513,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
           this.mode = 'challenge';
           this.setChatContext(object);
           this.draft = 'Recompute this calculation from its current inputs. Update this node only.';
-          this.rightTab.set('chat');
-          this.rightOpen.set(true);
+          this.openChatCenter();
           this.send();
         },
       });
@@ -1557,8 +1560,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
       this.mode = 'challenge';
       this.setChatContext(object);
       this.draft = EXTRACT_CLAIMS;
-      this.rightTab.set('chat');
-      this.rightOpen.set(true);
+      this.openChatCenter();
       this.send();
       return;
     }
@@ -1579,8 +1581,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
       this.mode = 'explore';
       this.setChatContext(object);
       this.draft = WALK_IMPLICATIONS;
-      this.rightTab.set('chat');
-      this.rightOpen.set(true);
+      this.openChatCenter();
       this.persistChrome();
       this.send();
       return;
@@ -2006,8 +2007,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   private explainDepth(object: IdeaObject, utterance: string) {
     this.mode = 'explain';
     this.setChatContext(object);
-    this.rightTab.set('chat');
-    this.rightOpen.set(true);
+    this.openChatCenter();
     this.persistChrome();
     this.draft = utterance;
     this.send();
@@ -2069,8 +2069,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   private applyResume(object: IdeaObject, messageId?: string | null) {
     this.focusObject(object);
     if (messageId) {
-      this.rightTab.set('chat');
-      this.rightOpen.set(true);
+      this.openChatCenter();
       this.highlightedMsg.set(messageId);
       queueMicrotask(() => {
         document.getElementById('msg-' + messageId)?.scrollIntoView({ block: 'center' });
@@ -2082,21 +2081,29 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     try {
       const raw = localStorage.getItem('ideate.chrome');
       if (!raw) {
-        this.shell.leftDrawer.set('objects');
-        this.rightOpen.set(true);
-        this.rightTab.set('chat');
+        this.shell.leftDrawer.set('metrics');
+        this.rightOpen.set(false);
+        this.rightTab.set('inspector');
         return;
       }
       const v = JSON.parse(raw);
       if (typeof v.rightOpen === 'boolean') this.rightOpen.set(v.rightOpen);
-      if (v.leftDrawer === 'objects' || v.leftDrawer === 'documents' || v.leftDrawer === 'branches' || v.leftDrawer === 'reports' || v.leftDrawer === 'talk' || v.leftDrawer === null) {
+      if (v.leftDrawer === 'metrics' || v.leftDrawer === 'objects' || v.leftDrawer === 'documents' || v.leftDrawer === 'branches' || v.leftDrawer === 'reports' || v.leftDrawer === 'talk' || v.leftDrawer === null) {
         this.shell.leftDrawer.set(v.leftDrawer);
-      } else if (v.leftOpen === true && (v.leftTab === 'objects' || v.leftTab === 'documents' || v.leftTab === 'branches' || v.leftTab === 'reports' || v.leftTab === 'talk')) {
+      } else if (v.leftOpen === true && (v.leftTab === 'metrics' || v.leftTab === 'objects' || v.leftTab === 'documents' || v.leftTab === 'branches' || v.leftTab === 'reports' || v.leftTab === 'talk')) {
         this.shell.leftDrawer.set(v.leftTab);
+      } else {
+        this.shell.leftDrawer.set('metrics');
       }
-      const rightTab = v.rightTab === 'timeline' || v.rightTab === 'outline' ? 'chat' : v.rightTab;
-      if (rightTab === 'chat' || rightTab === 'inspector' || rightTab === 'insights') {
+      const rightTab = v.rightTab === 'timeline' || v.rightTab === 'outline' || v.rightTab === 'chat' ? 'inspector' : v.rightTab;
+      if (rightTab === 'inspector' || rightTab === 'insights') {
         this.rightTab.set(rightTab);
+      }
+      if (v.rightTab === 'chat') {
+        this.rightOpen.set(false);
+        if (v.leftDrawer === 'objects' || v.leftDrawer == null) {
+          this.shell.leftDrawer.set('metrics');
+        }
       }
     } catch {
       /* ignore */
@@ -2144,6 +2151,43 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     });
   }
 
+  openChatCenter() {
+    const idx = this.tabs().findIndex((t) => t.kind === 'chat');
+    if (idx >= 0) {
+      this.activeTab.set(idx);
+    } else {
+      this.tabs.set([{ kind: 'chat' }, ...this.tabs()]);
+      this.activeTab.set(0);
+    }
+    this.syncSettingsNav();
+    this.persistTalkResume();
+    this.scrollChat();
+  }
+
+  openGraphCenter() {
+    const idx = this.tabs().findIndex((t) => t.kind === 'graph');
+    if (idx >= 0) {
+      this.activeTab.set(idx);
+    } else {
+      const tabs = this.tabs();
+      const chatIdx = tabs.findIndex((t) => t.kind === 'chat');
+      const next = [...tabs];
+      next.splice(chatIdx >= 0 ? chatIdx + 1 : 0, 0, { kind: 'graph' });
+      this.tabs.set(next);
+      this.activeTab.set(chatIdx >= 0 ? chatIdx + 1 : 0);
+    }
+    this.syncSettingsNav();
+    this.persistTalkResume();
+  }
+
+  toggleChatGraph() {
+    if (this.currentTab()?.kind === 'graph') {
+      this.openChatCenter();
+      return;
+    }
+    this.openGraphCenter();
+  }
+
   openCenter(kind: 'talk' | 'brief' | 'compare') {
     const tabs = this.tabs();
     const idx = tabs.findIndex((t) => t.kind === kind);
@@ -2174,7 +2218,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
       this.talkTipId.set(saved.talkTipId);
     }
     this.talkMapCamera.set(saved.talkMapCamera);
-    const next: EditorTab[] = [{ kind: 'graph' }];
+    const next: EditorTab[] = [{ kind: 'chat' }, { kind: 'graph' }];
     for (const kind of saved.centerKinds) {
       if (!next.some((t) => t.kind === kind)) {
         next.push({ kind });
@@ -2198,7 +2242,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     const active = this.currentTab()?.kind;
     writeTalkResume(localStorage, this.workspaceId, {
       centerKinds: kinds,
-      activeCenter: active === 'talk' || active === 'brief' || active === 'compare' || active === 'settings' ? active : 'graph',
+      activeCenter: active === 'graph' || active === 'talk' || active === 'brief' || active === 'compare' || active === 'settings' ? active : 'chat',
       talkRootId: this.talkRootId(),
       talkTipId: this.talkTipId(),
       talkMapCamera: this.talkMapCamera(),
@@ -2234,8 +2278,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     if (!draft) return;
     sessionStorage.removeItem('ideate.builderDraft');
     this.mode = 'prompt-builder';
-    this.rightOpen.set(true);
-    this.rightTab.set('chat');
+    this.openChatCenter();
     this.api.transcript(this.workspaceId, this.activeBranchId() ?? undefined).subscribe((t) => {
       const reply = [...t].reverse().find((m) => m.role === 'assistant' && m.mode === 'prompt-builder');
       this.draft = reply?.content || draft;
@@ -2259,8 +2302,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
       this.api.setTalkTip(this.workspaceId, m.talkRootId, m.id).subscribe();
     }
     this.refreshTalk();
-    this.rightOpen.set(true);
-    this.rightTab.set('chat');
+    this.openChatCenter();
     this.highlightedMsg.set(m.id);
     const cards = this.graph().nodes.filter((n) => n.sourceUserMessageId === m.id || n.sourceAssistantMessageId === m.id);
     if (cards[0]) {

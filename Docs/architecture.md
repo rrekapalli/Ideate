@@ -52,7 +52,7 @@ The workspace is an environment for an idea, not a ticket board.
 - Count concepts, hypotheses, and open questions as living inventory.
 - Persist the full conversation. Materialize as many objects as possible as it proceeds. User and AI may edit the graph at the same time.
 - The AI **aggressively generates** objects from conversation and artifacts. The user can override: edit, change type, merge, undo, or **delete** junk nodes and mis-directed replies.
-- Graph, timeline, and review are first-class views in an **IDE-like shell**: **collapsible drawers** left and right (each with a **fixed header and footer**, scrolling body), center graph + object/document tabs, header **Search** (top right), collapsible bottom tools. See [workspace-ui.md](./workspace-ui.md).
+- Chat, graph, timeline, and review are first-class views in an **IDE-like shell**: **collapsible drawers** left and right (each with a **fixed header and footer**, scrolling body), center **Chat** (default) + Graph + object/document tabs, header **Search** (top right), collapsible bottom tools. The left drawer shows project metrics. See [workspace-ui.md](./workspace-ui.md).
 - Global Search (header) finds objects and permitted documents. It is not a left-nav item.
 - A graph card shows a **short** summary; click opens a **full page** with the complete persisted AI body.
 - Every card is a versioned graph **node**. Relationships are **edges**, not cards. See [object-model.md](./object-model.md).
