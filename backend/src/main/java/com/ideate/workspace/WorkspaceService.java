@@ -553,11 +553,12 @@ public class WorkspaceService {
                 return;
             }
             jdbc.update("""
-                    INSERT INTO transcript_citation (id, workspace_id, message_id, url, title, snippet, retrieved_at)
-                    VALUES (?,?,?,?,?,?,?)
+                    INSERT INTO transcript_citation (id, workspace_id, message_id, url, title, snippet, retrieved_at, kind)
+                    VALUES (?,?,?,?,?,?,?,?)
                     """,
                     Ids.id("cit_"), destWs, message, row.get("url"), row.get("title"),
-                    row.get("snippet"), row.get("retrieved_at"));
+                    row.get("snippet"), row.get("retrieved_at"),
+                    row.get("kind") == null ? "search" : row.get("kind"));
         });
         jdbc.queryForList("SELECT * FROM workspace_skill WHERE workspace_id = ?", sourceWs).forEach(row ->
                 jdbc.update("""

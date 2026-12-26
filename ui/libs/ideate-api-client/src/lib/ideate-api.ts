@@ -252,6 +252,10 @@ export class IdeateApi {
     );
   }
 
+  references(workspaceId: string) {
+    return this.http.get<TranscriptCitation[]>(this.url(`/workspaces/${workspaceId}/talk/references`));
+  }
+
   compare(workspaceId: string, body: {
     content: string;
     mode?: string;

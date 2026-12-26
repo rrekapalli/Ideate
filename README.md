@@ -14,32 +14,14 @@ Ideate is to thinking what Git is to software development. The working brief liv
 | Persistence | PostgreSQL 18 on Proxmox (`pg18.tailce422e.ts.net:6432`) + Apache AGE + pgvector |
 | Inference | Ollama (optional, reachable URL) |
 
-## Workstation run
+## Runtime
 
-Postgres is **not** on the laptop. Use the same Proxmox host as MoneyTree: **`pg18.tailce422e.ts.net:6432`** (PgBouncer), database **`ideate`**. AGE 1.8 and pgvector are enabled there.
+The app and API run on Proxmox, not on the laptop. Postgres is **`pg18.tailce422e.ts.net:6432`**, database **`ideate`**. AGE 1.8 and pgvector are enabled there.
 
-1. Copy `.env.example` to `.env` and set `DB_PASSWORD` (same Postgres password as MoneyTree).
-2. Start the API (Java 25):
+- App: https://ideate.tailce422e.ts.net
+- API: https://ideate.tailce422e.ts.net/v1/
 
-```bash
-# Git Bash / WSL
-./scripts/start-backend.sh
-
-# Windows PowerShell
-./scripts/start-backend.ps1
-```
-
-3. Start the PWA:
-
-```bash
-cd ui
-npm install
-npm start
-```
-
-Open http://localhost:4200. Auth is bypassed in development (`IDEATE_AUTH_ENABLED=false`). The seeded local account starts with **zero workspaces**. Create one with a required persona.
-
-Optional: run `ollama serve` and pull `llama3.2` so Explore turns can materialize cards. If Ollama is down, the transcript still persists.
+Auth is bypassed (`IDEATE_AUTH_ENABLED=false`). Copy `.env.example` to `.env` and set deploy secrets before shipping a build.
 
 ## Proxmox
 

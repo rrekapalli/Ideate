@@ -147,6 +147,7 @@ export interface TranscriptCitation {
   title: string;
   snippet?: string | null;
   retrievedAt: string;
+  kind?: string | null;
 }
 
 export interface TranscriptAnnotation {

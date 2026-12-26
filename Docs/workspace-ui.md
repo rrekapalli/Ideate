@@ -26,15 +26,15 @@ That mockup is **not** the layout. Do not ship node-count heroes, “graph healt
 ```text
 ┌─ App title bar (fixed)  Workspace · persona · version     🔍 Search (top right) ─┐
 │ LEFT DRAWER          │ CENTER                        │ RIGHT DRAWER             │
-│ ┌ header (fixed) ──┐ │ Tabs: Chat | Graph | H-017…   │ ┌ header (fixed) ──────┐ │
-│ │ Objects · «      │ │                               │ │ Metrics · «          │ │
-│ ├ body (scroll) ───┤ │  CHAT (default) or Graph      │ ├ body (scroll) ───────┤ │
-│ │ ▾ Objects        │ │  transcript + composer        │ │ Input / output tokens│ │
-│ │ ▾ Documents      │ ├─ Bottom panel (collapsible) ──┤ │ Time · questions     │ │
-│ │ ▾ Branches       │ │ Timeline | Review | Jobs | …  │ │ Citations · calls    │ │
-│ ├ footer (fixed) ──┤ │                               │ ├ footer (fixed) ──────┤ │
-│ │ Settings · + New │ │                               │ │                      │ │
-│ └──────────────────┘ │                               │ └──────────────────────┘ │
+│ ┌ header (fixed) ──┐ │ Tabs: Chat | Graph | H-017…   │ Metrics rail (collapsed) │
+│ │ Objects · «      │ │                               │                          │
+│ ├ body (scroll) ───┤ │  CHAT (default) or Graph      │                          │
+│ │ ▾ Objects        │ │  transcript + composer        │                          │
+│ │ ▾ Documents      │ ├─ Bottom panel (collapsible) ──┤                          │
+│ │ ▾ Branches       │ │ Review | Problems             │                          │
+│ ├ footer (fixed) ──┤ │                               │                          │
+│ │ Settings · + New │ │                               │                          │
+│ └──────────────────┘ │                               │                          │
 └──────────────────────┴───────────────────────────────┴──────────────────────────┘
 ```
 
@@ -42,13 +42,13 @@ Left and right are **collapsible drawers** (not undocked windows). Each drawer i
 
 | IDE region | Ideate |
 | --- | --- |
-| Activity bar + explorer | **Left drawer** — Objects (default), Documents, Branches, Reports, Talk trees. |
+| Activity bar + explorer | **Left drawer** — Objects (default), Documents, Branches, Reports, Talk trees, References. |
 | Editor group | **Center** — **Chat** tab (default, not closable); **Graph** tab (toggle / second page, not closable); Talk, Brief, Compare; object pages; **document tabs**. |
-| Panel (Terminal) | **Bottom tools** — Timeline, Review, Jobs, Problems. |
-| Secondary sidebar | **Right drawer** — **Metrics** (default), Insights, and Inspector. Chat is not a drawer. |
+| Panel (Terminal) | **Bottom tools** — Review and Problems. |
+| Secondary sidebar | **Right drawer** — **Metrics**, collapsed on project open. Chat is not a drawer. |
 | Title bar search | **Global Search**, top right — not a left-nav item. |
 
-The landing page is **Chat**. Graph is a persistent second tab and a Chat | Graph toggle. Chat is persisted in full as a talk tree. Talk, Brief, and Compare are extra center tabs. Agents stay off the top-level nav. Talk branch, revise, and archive write Timeline events. Compare asks for a credit estimate before it starts. Workspace Settings holds AI, instructions, skills, watches, and compare policy. Skills and watches can be enabled, disabled, or deleted. Chat capture uses an existing card type. Note and correction annotations keep the original wording.
+The landing page is **Chat**. Graph is a persistent second tab and a Chat | Graph toggle. Chat is the primary navigation target: Objects tree clicks, Search hits, Review/Problems ids, and resume all open Chat and scroll to the turn that produced the card. Graph is used when the user is already on the Graph tab or asks to see the canvas. Chat is persisted in full as a talk tree. Talk, Brief, and Compare are extra center tabs. Agents stay off the top-level nav. Talk branch, revise, and archive write Timeline events. Compare asks for a credit estimate before it starts. Workspace Settings holds AI, instructions, skills, watches, and compare policy. Skills and watches can be enabled, disabled, or deleted. Chat capture uses an existing card type. Note and correction annotations keep the original wording.
 
 ## Profile, theming, and polish
 
@@ -56,7 +56,11 @@ Account **Profile** (`/profile`) is the canonical appearance surface: color mode
 
 New surfaces use `--mt-*` and `--ideate-*` tokens, empty/loading/error states, 48px icon hits, `--mt-primary` focus rings, and 120–180ms motion that honors `prefers-reduced-motion`. Chat shows distinct bubbles, model chips, citation chips, annotation marks, and Thinking with elapsed time. Talk-map nodes stay quieter than idea cards.
 
-On first open, the **Chat** tab, the left **Objects** drawer, and the right **Metrics** drawer are open. The persona question strip stays collapsed to one line on the Graph tab. Auto-zoom keeps cards readable; Fit still shows the whole graph. Workspace and Home retry a failed API load and show Loading graph or Loading talk until the first snapshot arrives. A failed open stays on the workspace with Retry instead of bouncing Home. Expand lifts the composer into the center of the Chat tab. Talk map hides archived turns until Show archived. Compare columns list proposed cards before Keep.
+### References (left drawer)
+
+The left rail **References** item sits below **Talk**. The drawer lists every source this workspace has collected from talk: web-search citation chips, markdown or bare URLs in user and assistant messages, YouTube and `youtu.be` videos, DOI papers, and Citation cards. Rows use the same chip language as Chat citations (title chip, outbound link). Each row also shows kind (YouTube, paper, web, search), a short snippet when one exists, and **Open in Chat** to the turn that mentioned it. Duplicate URLs collapse to one row. This is a talk collection for the workspace, not a bibliography manager and not the Documents tree.
+
+On first open, the **Chat** tab and the left **Objects** drawer are open. The right **Metrics** drawer stays collapsed until the user opens it from the right rail. The persona question strip stays collapsed to one line on the Graph tab. Auto-zoom keeps cards readable; Fit still shows the whole graph. Workspace and Home retry a failed API load and show Loading graph or Loading talk until the first snapshot arrives. A failed open stays on the workspace with Retry instead of bouncing Home. Expand lifts the composer into the center of the Chat tab. Talk map hides archived turns until Show archived. Compare columns list proposed cards before Keep.
 
 ## Drawers (left and right)
 
@@ -64,11 +68,11 @@ Implement both sides as the same **drawer** primitive (Angular: overlay-free sid
 
 | Slot | Behavior |
 | --- | --- |
-| **Header** | Position sticky / flex-none. Title, collapse control, context (Objects / Documents on the left; Metrics / Insights / Inspector on the right). Never scrolls. |
-| **Body** | `overflow-y: auto`. This is the only scrolling region in the drawer. Tree (left); metrics, insight list, or inspector (right). |
+| **Header** | Position sticky / flex-none. Title, collapse control, context (Objects / Documents on the left; Metrics on the right). Never scrolls. |
+| **Body** | `overflow-y: auto`. This is the only scrolling region in the drawer. Tree (left); metrics (right). |
 | **Footer** | Flex-none, pinned to the **bottom of the drawer**. Actions that must stay visible (Settings, + New thought on Objects). Chat composer lives on the **center Chat tab**, not in a drawer. |
 
-Collapsed: width → icon rail (~48px). Header/footer still exist as icon-only (collapse/expand, Chat vs Insights). The center editor grows. Persist open/closed + width per account.
+Collapsed: width → icon rail (~48px). Header/footer still exist as icon-only (collapse/expand, Metrics). The center editor grows. Persist open/closed + width per account.
 
 Independent: collapsing left does not close right, and the reverse.
 
@@ -102,10 +106,11 @@ The drawer **body** is an **explorer tree** (VS Code folder view), not a flat ic
 
 | Root | Tree of | Click / open |
 | --- | --- | --- |
-| **Objects** | Cards (auto-grouped by type; optional user folders later). | Single-click: focus camera on the graph. Double-click / Enter: [full object page](#full-object-page) tab. |
+| **Objects** | Cards (auto-grouped by type; optional user folders later). | Single-click: open **Chat** and scroll to the turn that produced the card. Double-click / Enter: [full object page](#full-object-page) tab. |
 | **Documents** | User-built folders + items. Items are usually **links** to SharePoint / OneDrive / a DMS (or a stored file). Engagement-scoped. | If the user **may access** it: open a **document tab** in the center. If not: omit from the tree or show locked — never open. |
 | **Branches** | Mainstream and overlays. | Switch branch / show overlay. |
 | **Talk** | Talk roots and messages on the active idea-graph branch. | Click a message to open that path in Chat. |
+| **References** | URLs, papers, and videos collected from talk and web-search citations. Sits below Talk on the left rail. | Open the link. Jump to the Chat turn that mentioned it. |
 | **Settings** | Opened from the **footer**, not as a deep tree. | Persona, LLM provider (cloud or Ollama / LM Studio / URL), evidence policy, privacy. |
 
 Workspace switcher is the **drawer header**. **+ New workspace** is the **drawer footer**. After signup: zero workspaces.
@@ -130,7 +135,7 @@ Command field in the **app title bar, top right** — the IDE search box, not a 
 
 Focus or Enter opens the jump palette (`Ctrl/Cmd+P`). It searches this workspace (and later, permissioned firm memory) in one place:
 
-- Objects (`H-18`, `why Pi Zero`, `200 ANSI lumens`) → jump camera and/or open the object tab
+- Objects (`H-18`, `why Pi Zero`, `200 ANSI lumens`) → open Chat at the producing turn
 - Documents (name, folder, link title) → open document tab if allowed
 - Optional: transcript hits
 
@@ -142,24 +147,24 @@ The middle column is an **editor group**, not a dashboard.
 
 - Default tab: **Chat** — full transcript, talk-root switcher, and composer. Not closable.
 - Second tab: **Graph** — zoomable, pannable [ngDiagram](https://www.ngdiagram.dev/) canvas. Toggle Chat | Graph in the tab bar. Not closable.
-- Selecting a card highlights it. **Click / Enter** opens a new tab with the [full object page](#full-object-page) (does not destroy Chat or Graph).
+- Selecting a card on Graph highlights it with a filled primary background, not only an outline. **Click / Enter** opens a new tab with the [full object page](#full-object-page) (does not destroy Chat or Graph).
 - Opening a **Document** tree item opens another tab (preview or source launch), subject to ACL.
-- Global Search (header) can open Graph and pan to a card, and/or focus an existing object or document tab.
+- Global Search (header) opens Chat at the producing turn, and/or a document tab. Graph pan is for when the Graph tab is already the task.
 - User and AI may edit the graph while Chat is running.
 
 ### Chat tab
 
-Chat is a **center page**, not a left or right drawer.
+Chat is a **center page**, not a left or right drawer. User turns sit on the right in a tinted bubble; Ideate turns sit on the left in a quieter bubble. The composer is one panel: a slim mode/provider/model/effort row, the message field, then attach and Send.
 
 ```text
 ┌ Chat · Explore · Terra ─────────────────────────────────┐
 │ Talk root ▾   path crumbs   Map  Brief  Capture         │
-│ 14:02  You                                              │
-│        Can the optical engine fit?                      │
-│ 14:02  Ideate                                           │
-│        Created H-017, C-041…                            │
+│                    Can the optical engine fit?     You  │
+│ Ideate  Created H-017, C-041…                           │
 ├ composer ───────────────────────────────────────────────┤
-│ [ Mode ▾ ]  Message…                         📎   Send  │
+│ [ Mode ▾ ] [provider] [model] [effort]                  │
+│ Message…                                                │
+│ 📎  Search  Compare  Export  Builder  Expand     Send   │
 └─────────────────────────────────────────────────────────┘
 ```
 
@@ -223,10 +228,8 @@ Same role as VS Code **Terminal / Problems**: tools that support the graph, not 
 
 | Tab | Purpose |
 | --- | --- |
-| Timeline | Object events (paper attached, H-18 revised, assumption removed). Evolution zoom vs activity zoom. |
-| Review | Gaps, contradictions, publication / exam / decision — list of object ids. Until a BATCH review lands, this lists live `contradicts` edges and current Problems. |
-| Jobs | `SIMPLE` / `NORMAL` / `DEEP` / `BATCH` status ([java-backend-ai.md](./java-backend-ai.md)). |
-| Problems | Contradictions and failed tool writes. Click jumps to the card. |
+| Review | Gaps, contradictions, publication / exam / decision — list of object ids. Until a BATCH review lands, this lists live `contradicts` edges and current Problems. Click opens Chat at that card. |
+| Problems | Contradictions and failed tool writes. Click opens Chat at that card. |
 
 Collapsed: a thin bar (status + last job). Expanded: steals height from the canvas, never the left/right rails unless the window is tiny.
 
@@ -234,15 +237,13 @@ Do not put Chat here. Chat is the **center landing tab**.
 
 ## Right drawer (collapsible)
 
-Same drawer primitive as the left: **fixed header**, **scrolling body**, **fixed footer**. Metrics, Insights, and Inspector live on the right rail. Exactly one body is shown. Collapse the drawer to an icon rail. Chat is not a right-drawer item.
+Same drawer primitive as the left: **fixed header**, **scrolling body**, **fixed footer**. Metrics lives on the right rail. Collapse the drawer to an icon rail. Chat is not a right-drawer item. Insights and Inspector stay out of the shell until those surfaces are finished.
 
-The default right drawer is **Metrics** for this workspace: input tokens, output tokens, total tokens, model calls, estimated cost, last-turn time, total model time, conversation span, question count, replies, citations, cards, and open questions. Recent model calls list when, model, in, and out. This is a compact project strip, not a Home dashboard. Settings → Usage still holds the full ledger.
+Metrics stays on the right rail and starts collapsed when a project opens. The Metrics body is: input tokens, output tokens, total tokens, model calls, estimated cost, last-turn time, total model time, conversation span, question count, replies, citations, cards, and open questions. Recent model calls list when, model, in, and out. This is a compact project strip, not a Home dashboard. Settings → Usage still holds the full ledger.
 
 | Item | Body (scroll) | Footer (fixed) |
 | --- | --- | --- |
 | **Metrics** | Tokens, time, questions, citations, cards, and recent model calls. | None. |
-| Insights | Contradictions, new links, and failed writes, with the listed object ids. | Jump to the first listed card. |
-| Inspector | Fields of the selected card (peek), plus attachments on this card. | Attach / change type shortcuts. Full essay remains the object **tab**. |
 
 The Chat composer paperclip uploads files to Ideate’s local workspace store, then the turn sends their ids. Bytes stay on disk; the model receives **capped text extracts** (and images only if the provider is multimodal). Documents in the left tree remain SharePoint-class **URL links**.
 
@@ -253,11 +254,9 @@ Do not use a floating chat button as the primary conversation UI.
 Keep the *product* rules; they attach to this chrome.
 
 - **Global Search** top right (objects, documents, and transcript the user can see). Ctrl+P opens the same palette. Ctrl+Shift+P lists commands.
-- Insights are **graph events**, persona-weighted.
-- Timeline rows are **object events**, not a social feed.
 - Confidence belongs to an **object**. No header “98%.”
-- Persona changes language and default Insight/Review weight, not the three-pane grid.
-- Resume = same workspace + graph + transcript. Closing the browser does not end the investigation.
+- Persona changes language and default Review weight, not the three-pane grid.
+- Resume = same workspace + graph + transcript. Closing the browser does not end the investigation. Resume opens Chat.
 
 Home is not a separate dashboard. “Continue the idea” = last Chat tab (or Graph if that was open) + Chat scroll position + last Graph camera + last open object tabs.
 
@@ -277,6 +276,6 @@ Inventory counts belong in the right Metrics drawer or Objects tree — not a Ho
 4. Click card → object tab with **full AI body**.
 5. Header Search (objects + permitted documents).
 6. Documents tree + ACL’d document tabs.
-7. Bottom Timeline + Problems; Insights rail.
+7. Bottom Review + Problems; Metrics rail.
 
 No component work until the v0 object list is frozen. Layout is decided: **IDE, not dashboard.**

@@ -29,6 +29,7 @@ public class CompareService {
     private final OpenAiCompatibleChatClient chatClient;
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
+    private final com.ideate.search.ReferenceService references;
     private final Executor pool = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "ideate-compare");
         t.setDaemon(true);
@@ -37,7 +38,8 @@ public class CompareService {
 
     public CompareService(TranscriptService transcript, ProjectStateAssembler assembler, TurnOrchestrator turns,
                           CreditService credits, JobService jobs, UsageService usage,
-                          OpenAiCompatibleChatClient chatClient, JdbcTemplate jdbc, ObjectMapper mapper) {
+                          OpenAiCompatibleChatClient chatClient, JdbcTemplate jdbc, ObjectMapper mapper,
+                          com.ideate.search.ReferenceService references) {
         this.transcript = transcript;
         this.assembler = assembler;
         this.turns = turns;
@@ -47,6 +49,7 @@ public class CompareService {
         this.chatClient = chatClient;
         this.jdbc = jdbc;
         this.mapper = mapper;
+        this.references = references;
     }
 
     public CompareStart start(String accountId, String workspaceId, String branchId, String talkRootId,
@@ -61,6 +64,7 @@ public class CompareService {
         credits.requireAmount(accountId, credits.costFor("NORMAL") * models.size(), "compare");
         String groupId = Ids.id("cmp_");
         var user = transcript.append(workspaceId, branchId, "user", content, mode, talkRootId, tipMessageId, null);
+        references.captureFromMessage(workspaceId, user.id(), content);
         transcript.setCompareGroup(user.id(), groupId);
         String state = assembler.assemble(workspaceId, branchId, content, List.of(), List.of(), mode, user.id());
         jdbc.update("""
@@ -161,6 +165,7 @@ public class CompareService {
                     transcript.get(userMsgId).talkRootId(), userMsgId, null);
             transcript.stampAssistant(assistant.id(), pick.provider(), pick.model(), pick.effort(), "NORMAL",
                     completion.inputTokens(), null, completion.reasoning(), false);
+            references.captureFromMessage(workspaceId, assistant.id(), completion.text());
             transcript.setCompareGroup(assistant.id(), groupId);
             transcript.setToolCalls(assistant.id(), writeJson(completion.toolCalls()), writeJson(previewCards(completion.toolCalls())));
             if (generateAll(workspaceId)) {

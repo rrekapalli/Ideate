@@ -231,7 +231,7 @@ Account default + optional workspace override. Capability matrix in Settings (to
 
 **Ollama is the default `SIMPLE` (and optional embed) path** when a reachable local URL is configured. Frontier stays on a cloud API unless the operator points `DEEP` at a large local model (slow, still valid).
 
-Hosted Ideate cannot see `http://localhost:11434` on the user’s PC. Dev and lab run against **Proxmox Postgres** (`pg18.tailce422e.ts.net`) plus a Java process (workstation or LXC 7201). Ollama is a URL that process can reach. SaaS needs a URL the cluster can route to, or platform keys.
+Hosted Ideate cannot see `http://localhost:11434` on the user’s PC. Lab run uses **Proxmox Postgres** (`pg18.tailce422e.ts.net`) and the Java API on LXC 7201. Ollama is a URL that process can reach. SaaS needs a URL the cluster can route to, or platform keys.
 
 Never bake the product around one model. Tomorrow’s cheaper mid-tier replaces Terra in the **price table + router**, not in the object model.
 
@@ -444,18 +444,19 @@ One configured embedder for the tenant (or a local Ollama embed model if they ru
 
 `SIMPLE` jobs may *trigger* embeds; they do not use a frontier chat model to “summarize for the vector index” if a dedicated embed API exists.
 
-## Local development topology
+## Lab topology
 
-What we will actually run while the API is born:
+What we actually run:
 
 ```text
-Angular 22 PWA  →  Java 25 (localhost)
-                 ├─ PostgreSQL + AGE + pgvector (local)
+Angular 22 PWA (ideate.tailce422e.ts.net)
+        →  Java 25 on LXC 7201
+                 ├─ PostgreSQL + AGE + pgvector (pg18.tailce422e.ts.net)
                  ├─ Ollama (SIMPLE, optional NORMAL, embeds)
                  └─ optional: OpenAI / xAI / GitHub Models keys for DEEP
 ```
 
-Production SaaS swaps local URLs for managed Postgres and platform/BYOK cloud keys. The **interfaces do not change**.
+A later hosted SaaS swaps these URLs for managed Postgres and platform/BYOK cloud keys. The **interfaces do not change**.
 
 ## HTTP surface (first cut)
 

@@ -44,14 +44,14 @@ The card is the UI atom. Same object, three faces. Shell: [workspace-ui.md](./wo
 | --- | --- | --- |
 | Compact | Graph node | **Header** (id, **type control**, title, category, version, **+ / ⋯**). **Body:** a few sentences (`summary`). **Footer:** tags + chat-ref. |
 | Full page | Center editor tab | Same **header actions**, elaborate **body**, chat **References**, provenance, version diff. |
-| Inspector | Right-rail peek | Fields without leaving the Graph tab. Not a substitute for the full page. |
+| Chat | Center transcript | Jump from a card id to the user + assistant turn that produced it. |
 
 Rules:
 
 - Every **node** type in the table below is a card. Relationship is the edge type. It is not a card.
 - Compact body is **not** the full model essay. Store `summary` (2–4 sentences) and `body` (full text from the generating assistant message, then HEAD if edited). `SIMPLE` may refresh `summary` when `body` changes.
 - Every version of a card **references both chat messages**: the user question and the AI reply that produced that version. See [Chat references](#chat-references).
-- Click / open on the canvas **opens the full page** (new tab). Select-only highlights the node and may fill Inspector.
+- Click / open on the canvas **opens the full page** (new tab). Select-only highlights the node with a filled background. Objects-tree click opens Chat at the producing turn.
 - Tags (epistemic and related) render as **chips/badges on the card footer**. Fine-tune density once the UI exists. They do not live in the title or the app chrome.
 - `object_category` is shown as a **color and/or symbol** on the card (not another footer chip). Fine-tune the palette when the UI exists.
 - Cards are **versioned**. The default face is `HEAD`. The user can pin or diff any prior version without mutating history.
@@ -423,6 +423,8 @@ Meaning still lives on **attachments on explored nodes** — typically Evidence 
 The workspace also has a **Documents** explorer tree: engagement-scoped folders the user maintains, mostly **links** to SharePoint-class stores. That tree is how the team organizes files for this project. It is not a tenant bibliography. Opening a document is an ACL’d editor tab. **Attach to card** is what puts a file on the graph. See [workspace-ui.md](./workspace-ui.md#documents-engagement-collection).
 
 The **AI does most of the literature work**: find, read, attach, extract claims, open Evaluation, propose new cards, evolve the workspace. The user overrides, deletes junk, and accepts Theory proposals.
+
+The left **References** drawer collects URLs, papers, and videos that already appeared in talk or as web-search citations. It is a workspace index of those mentions. It is not a Zotero-style library, and it does not replace attaching a source to a card.
 
 Stop adding firm-wide library features when they do not attach to a node or change the graph. A standalone “My papers” product is out of scope.
 

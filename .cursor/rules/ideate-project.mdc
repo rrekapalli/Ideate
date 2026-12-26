@@ -40,4 +40,9 @@ Proxmox LXCs. Scripts live in `deployment/`. Runbook: `Docs/deployment-proxmox.m
 
 Secrets stay in the repo-root `.env`. Do not commit `.env`. Do not set Spring profile `prod`. Auth stays off unless the brief changes (`IDEATE_AUTH_ENABLED=false`).
 
-Local run: `./scripts/start-backend.ps1` (or `.sh`), then `cd ui && npm start` at http://localhost:4200.
+Runtime and verification use the Proxmox hosts only:
+
+- App: `https://ideate.tailce422e.ts.net` (HTTP on the same host if HTTPS is unavailable)
+- API: proxied at `https://ideate.tailce422e.ts.net/v1/`; direct health at `http://ideate-api.tailce422e.ts.net:8080/actuator/health`
+
+Do not start, call, or verify `localhost:4200`, `localhost:8080`, `ng serve`, or a laptop Spring Boot process. Each conversation that changes the API or Angular app builds and deploys to Proxmox (`./deploy.sh --build --accept-defaults` from WSL; add `--all` when the marketing site also changed), then verifies on `ideate.tailce422e.ts.net`.

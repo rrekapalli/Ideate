@@ -31,12 +31,14 @@ public class TalkApiController {
     private final HarnessService harness;
     private final CompareService compare;
     private final WebSearchService search;
+    private final com.ideate.search.ReferenceService references;
     private final JdbcTemplate jdbc;
     private final JobService jobs;
     private final AuthProperties auth;
 
     public TalkApiController(CurrentUserHolder currentUser, WorkspaceService workspaces, TranscriptService transcript,
-                             HarnessService harness, CompareService compare, WebSearchService search, JdbcTemplate jdbc,
+                             HarnessService harness, CompareService compare, WebSearchService search,
+                             com.ideate.search.ReferenceService references, JdbcTemplate jdbc,
                              JobService jobs, AuthProperties auth) {
         this.currentUser = currentUser;
         this.workspaces = workspaces;
@@ -44,6 +46,7 @@ public class TalkApiController {
         this.harness = harness;
         this.compare = compare;
         this.search = search;
+        this.references = references;
         this.jdbc = jdbc;
         this.jobs = jobs;
         this.auth = auth;
@@ -96,6 +99,7 @@ public class TalkApiController {
         var saved = transcript.append(id, original.branchId() == null ? ws.mainstreamBranchId() : original.branchId(),
                 "user", body.getOrDefault("content", original.content()), original.mode(),
                 original.talkRootId(), original.parentId(), original.id());
+        references.captureFromMessage(id, saved.id(), saved.content());
         recordTalkEvent(id, "talk_revised", saved.id());
         return saved;
     }
@@ -129,7 +133,17 @@ public class TalkApiController {
     @GetMapping("/workspaces/{id}/talk/citations")
     public List<WebSearchService.Citation> citations(@PathVariable String id, @RequestParam String messageId) {
         workspaces.get(account(), id);
+        var message = transcript.get(messageId);
+        if (message != null) {
+            references.captureFromMessage(id, messageId, message.content());
+        }
         return search.citations(messageId);
+    }
+
+    @GetMapping("/workspaces/{id}/talk/references")
+    public List<WebSearchService.Citation> references(@PathVariable String id) {
+        workspaces.get(account(), id);
+        return references.listWorkspace(id);
     }
 
     @PostMapping("/workspaces/{id}/compare")

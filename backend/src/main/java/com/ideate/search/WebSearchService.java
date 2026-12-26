@@ -67,21 +67,22 @@ public class WebSearchService {
         }
         for (Hit hit : hits) {
             jdbc.update("""
-                    INSERT INTO transcript_citation (id, workspace_id, message_id, url, title, snippet, retrieved_at)
-                    VALUES (?,?,?,?,?,?,?)
+                    INSERT INTO transcript_citation (id, workspace_id, message_id, url, title, snippet, retrieved_at, kind)
+                    VALUES (?,?,?,?,?,?,?,?)
                     """, Ids.id("cit_"), workspaceId, messageId, hit.url(), hit.title(), hit.snippet(),
-                    java.sql.Timestamp.from(Instant.now()));
+                    java.sql.Timestamp.from(Instant.now()), "search");
         }
     }
 
     public List<Citation> citations(String messageId) {
         return jdbc.query("""
-                SELECT id, message_id, url, title, snippet, retrieved_at
+                SELECT id, message_id, url, title, snippet, retrieved_at, kind
                 FROM transcript_citation WHERE message_id = ? ORDER BY retrieved_at
                 """, (rs, i) -> new Citation(
                 rs.getString("id"), rs.getString("message_id"), rs.getString("url"),
                 rs.getString("title"), rs.getString("snippet"),
-                rs.getTimestamp("retrieved_at").toInstant()), messageId);
+                rs.getTimestamp("retrieved_at").toInstant(),
+                rs.getString("kind")), messageId);
     }
 
     public List<Hit> search(String query) {
@@ -123,5 +124,5 @@ public class WebSearchService {
 
     public record Hit(String title, String url, String snippet) {}
 
-    public record Citation(String id, String messageId, String url, String title, String snippet, Instant retrievedAt) {}
+    public record Citation(String id, String messageId, String url, String title, String snippet, Instant retrievedAt, String kind) {}
 }

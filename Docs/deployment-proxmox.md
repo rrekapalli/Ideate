@@ -72,9 +72,9 @@ Later website updates omit `--recreate`. Use `--skip-build` if `deployment/artif
 - App: https://ideate.tailce422e.ts.net
 - Website: https://ideate-web.tailce422e.ts.net
 - API health (direct): http://ideate-api.tailce422e.ts.net:8080/actuator/health
-
-Deploy health checks try MagicDNS first. If WSL cannot resolve Tailscale names, they probe the LXC over localhost and the container LAN IP.
 - API via nginx: https://ideate.tailce422e.ts.net/v1/
+
+Agent conversations build and deploy to these hosts. Do not run or verify a laptop Angular server or a laptop API. Deploy health checks try MagicDNS first. If WSL cannot resolve Tailscale names, they probe the LXC on the container itself and the container LAN IP.
 
 ## SSH / debug
 

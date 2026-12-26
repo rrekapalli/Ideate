@@ -1,0 +1,1 @@
+ALTER TABLE transcript_citation ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'search';

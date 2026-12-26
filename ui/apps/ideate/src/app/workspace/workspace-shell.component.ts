@@ -46,6 +46,7 @@ import { ancestorPath } from './chat-context';
 import { SettingsPageComponent } from './settings-page.component';
 import { TalkMapComponent } from './talk-map.component';
 import { TalkTreeComponent } from './talk-tree.component';
+import { ReferencesTreeComponent } from './references-tree.component';
 import { WorkspaceMetricsComponent } from './workspace-metrics.component';
 import { BriefPageComponent } from './brief-page.component';
 import { ComparePageComponent } from './compare-page.component';
@@ -96,9 +97,9 @@ type EditorTab =
   | { kind: 'compare' }
   | { kind: 'document-preview'; title: string; markdown: string };
 
-type LeftTab = 'objects' | 'documents' | 'branches' | 'reports' | 'talk';
-type RightTab = 'metrics' | 'inspector' | 'insights';
-type BottomTab = 'timeline' | 'review' | 'jobs' | 'problems';
+type LeftTab = 'objects' | 'documents' | 'branches' | 'reports' | 'talk' | 'references';
+type RightTab = 'metrics';
+type BottomTab = 'review' | 'problems';
 
 type InsightRow = {
   id: string;
@@ -110,7 +111,7 @@ type InsightRow = {
 
 @Component({
   selector: 'ideate-workspace-shell',
-  imports: [FormsModule, MtButtonComponent, MtCheckboxComponent, MtDialogComponent, MtIconComponent, MtSelectComponent, GraphCanvasComponent, ObjectPageComponent, ObjectsTreeComponent, DocsTreeComponent, BranchesTreeComponent, ReportsTreeComponent, ReportPageComponent, DrawerResizeComponent, MdViewComponent, SettingsPageComponent, TypeGlyphComponent, AttachmentListComponent, StudentHomeComponent, InventorHomeComponent, ExplorerHomeComponent, ProductHomeComponent, TalkMapComponent, TalkTreeComponent, BriefPageComponent, ComparePageComponent, WorkspaceMetricsComponent],
+  imports: [FormsModule, MtButtonComponent, MtCheckboxComponent, MtDialogComponent, MtIconComponent, MtSelectComponent, GraphCanvasComponent, ObjectPageComponent, ObjectsTreeComponent, DocsTreeComponent, BranchesTreeComponent, ReportsTreeComponent, ReportPageComponent, DrawerResizeComponent, MdViewComponent, SettingsPageComponent, TypeGlyphComponent, AttachmentListComponent, StudentHomeComponent, InventorHomeComponent, ExplorerHomeComponent, ProductHomeComponent, TalkMapComponent, TalkTreeComponent, ReferencesTreeComponent, BriefPageComponent, ComparePageComponent, WorkspaceMetricsComponent],
   templateUrl: './workspace-shell.component.html',
   styleUrl: './workspace-shell.component.scss',
 })
@@ -189,10 +190,10 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   usage = signal<UsageRollup | null>(null);
   tabs = signal<EditorTab[]>([{ kind: 'chat' }, { kind: 'graph' }]);
   activeTab = signal(0);
-  rightOpen = signal(true);
+  rightOpen = signal(false);
   rightTab = signal<RightTab>('metrics');
   bottomOpen = signal(false);
-  bottomTab = signal<BottomTab>('timeline');
+  bottomTab = signal<BottomTab>('review');
   inspected = signal<IdeaObject | null>(null);
   chatFrom = signal<IdeaObject | null>(null);
   chatPath = signal<IdeaObject[]>([]);
@@ -210,6 +211,8 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   talkParentId = signal<string | null>(null);
   annotations = signal<TranscriptAnnotation[]>([]);
   citations = signal<Record<string, TranscriptCitation[]>>({});
+  references = signal<TranscriptCitation[]>([]);
+  referencesReady = signal(false);
   brief = signal<WorkspaceBrief | null>(null);
   briefPinned = signal(false);
   compareColumns = signal<TranscriptMessage[]>([]);
@@ -259,6 +262,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   workspaceId = '';
   private objectRowTapAt = 0;
   private objectRowTapId = '';
+  private pendingChatScrollId: string | null = null;
   private awaitingJobId: string | null = null;
   private awaitingReportJobId: string | null = null;
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
@@ -320,7 +324,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
 
   explorerTab(): LeftTab {
     const d = this.shell.leftDrawer();
-    return d === 'objects' || d === 'documents' || d === 'branches' || d === 'reports' || d === 'talk' ? d : 'objects';
+    return d === 'objects' || d === 'documents' || d === 'branches' || d === 'reports' || d === 'talk' || d === 'references' ? d : 'objects';
   }
 
   ngOnDestroy() {
@@ -409,6 +413,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
       },
     });
     this.refreshTalk();
+    this.loadReferences();
     this.retryApi(this.api.getWorkspace(this.workspaceId)).subscribe((res) => {
       this.workspace.set(res.workspace);
       this.branches.set(res.branches ?? []);
@@ -814,7 +819,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     }
     this.objectRowTapId = object.id;
     this.objectRowTapAt = now;
-    this.focusObject(object);
+    this.jumpChat(object);
   }
 
   setChatContext(object: IdeaObject) {
@@ -915,14 +920,44 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
 
   jumpChat(object: IdeaObject) {
     this.setChatContext(object);
-    this.openChatCenter();
-    this.persistChrome();
     const userId = object.sourceUserMessageId;
     const asstId = object.sourceAssistantMessageId;
-    this.highlightedMsg.set(userId ?? asstId ?? null);
-    queueMicrotask(() => {
-      document.getElementById('msg-' + (userId ?? asstId))?.scrollIntoView({ block: 'center' });
-    });
+    const msgId = userId ?? asstId ?? null;
+    const msg = msgId
+      ? (this.talkTree().find((m) => m.id === msgId) ?? this.transcript().find((m) => m.id === msgId) ?? null)
+      : null;
+    this.pendingChatScrollId = msgId;
+    if (msg?.talkRootId && msg.talkRootId !== this.talkRootId()) {
+      this.talkRootId.set(msg.talkRootId);
+      this.talkTipId.set(msg.id);
+      this.refreshTalk();
+    }
+    this.openChatCenter(false);
+    this.persistChrome();
+    this.highlightedMsg.set(msgId);
+    this.scrollToChatMessage(msgId);
+  }
+
+  isChatFocusMsg(id: string): boolean {
+    const obj = this.chatFrom();
+    return !!obj && (obj.sourceUserMessageId === id || obj.sourceAssistantMessageId === id);
+  }
+
+  private scrollToChatMessage(messageId: string | null) {
+    if (!messageId) {
+      return;
+    }
+    const tryScroll = (attempt: number) => {
+      const el = document.getElementById('msg-' + messageId);
+      if (el) {
+        el.scrollIntoView({ block: 'center' });
+        return;
+      }
+      if (attempt < 8) {
+        window.setTimeout(() => tryScroll(attempt + 1), 60);
+      }
+    };
+    queueMicrotask(() => tryScroll(0));
   }
 
   clearChatFocus() {
@@ -943,14 +978,18 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   }
 
   openById(objectId?: string) {
+    this.jumpById(objectId);
+  }
+
+  jumpById(objectId?: string) {
     if (!objectId) return;
     const found = this.graph().nodes.find((n) => n.id === objectId || n.displayId === objectId);
     if (found) {
-      this.openObject(found);
+      this.jumpChat(found);
       return;
     }
     this.api.getObject(this.workspaceId, objectId).subscribe({
-      next: (obj) => this.openObject(obj),
+      next: (obj) => this.jumpChat(obj),
       error: () => undefined,
     });
   }
@@ -980,12 +1019,37 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
 
   private loadCitations(messages: TranscriptMessage[]) {
     for (const m of messages) {
-      if (m.role === 'assistant') {
+      if (m.role === 'assistant' || m.role === 'user') {
         this.api.citations(this.workspaceId, m.id).subscribe((c) => {
           this.citations.update((cur) => ({ ...cur, [m.id]: c }));
         });
       }
     }
+  }
+
+  private loadReferences() {
+    this.referencesReady.set(false);
+    this.retryApi(this.api.references(this.workspaceId)).subscribe({
+      next: (rows) => {
+        this.references.set(rows ?? []);
+        this.referencesReady.set(true);
+      },
+      error: () => {
+        this.references.set([]);
+        this.referencesReady.set(true);
+      },
+    });
+  }
+
+  openReferenceMessage(messageId: string) {
+    const msg = this.talkTree().find((m) => m.id === messageId) ?? this.transcript().find((m) => m.id === messageId);
+    if (msg) {
+      this.openTalkNode(msg);
+      return;
+    }
+    this.openChatCenter();
+    this.highlightedMsg.set(messageId);
+    this.scrollToChatMessage(messageId);
   }
 
   private parsePayload(raw: string | undefined): Record<string, unknown> {
@@ -1375,9 +1439,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
 
   pickSearchObject(object: IdeaObject) {
     this.searchOpen.set(false);
-    this.openObject(object);
-    this.openGraphCenter();
-    queueMicrotask(() => this.canvas?.focus(object.id));
+    this.jumpChat(object);
   }
 
   runReview() {
@@ -1413,6 +1475,8 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
         return 'Reports';
       case 'talk':
         return 'Talk';
+      case 'references':
+        return 'References';
       case 'objects':
         return 'Objects';
       default:
@@ -1421,9 +1485,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   }
 
   rightTitle(): string {
-    if (this.rightTab() === 'metrics') return 'Metrics';
-    if (this.rightTab() === 'insights') return 'Insights';
-    return 'Inspector';
+    return 'Metrics';
   }
 
   private pushShell() {
@@ -1465,8 +1527,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
 
   onPracticeGap(gap: PracticeGap) {
     this.mode = 'practice';
-    this.focusObject(gap.object);
-    this.openChatCenter();
+    this.jumpChat(gap.object);
     this.persistChrome();
   }
 
@@ -2069,13 +2130,10 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   }
 
   private applyResume(object: IdeaObject, messageId?: string | null) {
-    this.focusObject(object);
+    this.jumpChat(object);
     if (messageId) {
-      this.openChatCenter();
       this.highlightedMsg.set(messageId);
-      queueMicrotask(() => {
-        document.getElementById('msg-' + messageId)?.scrollIntoView({ block: 'center' });
-      });
+      this.scrollToChatMessage(messageId);
     }
   }
 
@@ -2084,32 +2142,23 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
       const raw = localStorage.getItem('ideate.chrome');
       if (!raw) {
         this.shell.leftDrawer.set('objects');
-        this.rightOpen.set(true);
+        this.rightOpen.set(false);
         this.rightTab.set('metrics');
         return;
       }
       const v = JSON.parse(raw);
-      if (typeof v.rightOpen === 'boolean') this.rightOpen.set(v.rightOpen);
       const savedLeft = v.leftDrawer ?? (v.leftOpen === true ? v.leftTab : undefined);
       const metricsWasLeft = savedLeft === 'metrics';
       if (metricsWasLeft) {
         this.shell.leftDrawer.set('objects');
-        this.rightOpen.set(true);
-        this.rightTab.set('metrics');
-      } else if (savedLeft === 'objects' || savedLeft === 'documents' || savedLeft === 'branches' || savedLeft === 'reports' || savedLeft === 'talk' || savedLeft === null) {
+      } else if (savedLeft === 'objects' || savedLeft === 'documents' || savedLeft === 'branches' || savedLeft === 'reports' || savedLeft === 'talk' || savedLeft === 'references' || savedLeft === null) {
         this.shell.leftDrawer.set(savedLeft);
       } else {
         this.shell.leftDrawer.set('objects');
       }
-      const rightTab = v.rightTab === 'timeline' || v.rightTab === 'outline' ? 'inspector' : v.rightTab;
-      if (!metricsWasLeft && (rightTab === 'metrics' || rightTab === 'inspector' || rightTab === 'insights')) {
-        this.rightTab.set(rightTab);
-      }
-      if (v.rightTab === 'chat') {
-        this.rightTab.set('metrics');
-        this.rightOpen.set(true);
-      }
-      if (metricsWasLeft || v.rightTab === 'chat') {
+      this.rightTab.set('metrics');
+      this.rightOpen.set(false);
+      if (metricsWasLeft || v.rightOpen === true) {
         this.persistChrome();
       }
     } catch {
@@ -2138,7 +2187,15 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
               if (tip) this.talkTipId.set(tip);
               this.persistTalkResume();
               this.loadCitations(t);
-              this.scrollChat();
+              this.loadReferences();
+              if (this.pendingChatScrollId) {
+                const id = this.pendingChatScrollId;
+                this.pendingChatScrollId = null;
+                this.highlightedMsg.set(id);
+                this.scrollToChatMessage(id);
+              } else {
+                this.scrollChat();
+              }
               this.talkReady.set(true);
             },
             error: () => this.talkReady.set(true),
@@ -2158,7 +2215,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     });
   }
 
-  openChatCenter() {
+  openChatCenter(scrollToEnd = true) {
     const idx = this.tabs().findIndex((t) => t.kind === 'chat');
     if (idx >= 0) {
       this.activeTab.set(idx);
@@ -2168,7 +2225,9 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     }
     this.syncSettingsNav();
     this.persistTalkResume();
-    this.scrollChat();
+    if (scrollToEnd) {
+      this.scrollChat();
+    }
   }
 
   openGraphCenter() {
@@ -2311,9 +2370,10 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     this.refreshTalk();
     this.openChatCenter();
     this.highlightedMsg.set(m.id);
+    this.scrollToChatMessage(m.id);
     const cards = this.graph().nodes.filter((n) => n.sourceUserMessageId === m.id || n.sourceAssistantMessageId === m.id);
     if (cards[0]) {
-      this.openObject(cards[0]);
+      this.setChatContext(cards[0]);
     }
   }
 
@@ -2390,9 +2450,6 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
   }
 
   inspectMsg(m: TranscriptMessage) {
-    this.inspectTurn.set(m);
-    this.rightTab.set('inspector');
-    this.rightOpen.set(true);
     if (m.searchUsed) {
       this.api.citations(this.workspaceId, m.id).subscribe((c) => {
         this.citations.update((cur) => ({ ...cur, [m.id]: c }));
@@ -2408,7 +2465,6 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
     const body = kind === 'note' || kind === 'correction' ? this.noteDraft.trim() : '';
     if ((kind === 'note' || kind === 'correction') && !body) {
       this.noteDraft = '';
-      this.inspectTurn.set(m);
       return;
     }
     this.api.annotate(this.workspaceId, { messageId: m.id, kind, body }).subscribe(() => {
@@ -2526,6 +2582,7 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
       { id: 'brief', label: 'Refresh brief' },
       { id: 'export', label: 'Export path' },
       { id: 'talk', label: 'Open talk map' },
+      { id: 'references', label: 'Open references' },
       { id: 'merge', label: 'Merge talk paths' },
     ];
     return q ? all.filter((c) => c.label.toLowerCase().includes(q)) : all;
@@ -2546,6 +2603,9 @@ export class WorkspaceShellComponent implements OnInit, OnDestroy {
       this.exportPath();
     } else if (cmd === 'talk') {
       this.openCenter('talk');
+    } else if (cmd === 'references') {
+      this.shell.leftDrawer.set('references');
+      this.persistChrome();
     } else if (cmd === 'merge') {
       this.mergeTalk();
     }

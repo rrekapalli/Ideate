@@ -45,9 +45,9 @@ Required canvas behavior:
 | **Zoom and pan** | First-class. A workspace graph will outgrow the viewport. Pinch, wheel, and toolbar zoom. |
 | Custom node per object type | v0: **one Angular component per type**. Hypothesis card ≠ Constraint card. Abstract a shared base later. |
 | Custom edge per relationship type | `supports`, `contradicts`, `constrains`, `reused-in` look and act differently |
-| Select a node → open its card | Inspector is that card, not a second representation |
+| Select a node → open its card | Selected node uses a filled background so it stays visible among many cards |
 | Select an edge | Highlight the relationship and its two endpoint cards. No relationship card. |
-| Jump-to-object | Header Search pans and zooms the camera to that id |
+| Jump-to-object | Header Search and the Objects tree open Chat at the producing turn |
 | Nested groups (later) | Theory, Architecture, or a calculation chain as a group |
 | Layout | External layout later; do not hand-place a 200-node feasibility graph |
 
@@ -128,7 +128,7 @@ A ChatGPT **plugin** is a later companion that writes into this API. It is not t
 | UI | **Angular 22 PWA** (web; desktop/tablet) | Chosen |
 | Research graph engine | Identity, versioning, confidence, provenance | Open |
 | Persistence | PostgreSQL 18 on Proxmox (`pg18`) + Apache AGE + pgvector | Chosen |
-| Hosting | Cloud SaaS. PWA is installable, **not** offline-first | Chosen |
+| Hosting | Lab: Proxmox LXCs at `ideate.tailce422e.ts.net`. Later cloud SaaS. PWA is installable, **not** offline-first | Chosen |
 | Files | Attachments on cards + workspace **Documents** tree (SharePoint-class links, ACL) | Open |
 
 See [architecture.md](./architecture.md).

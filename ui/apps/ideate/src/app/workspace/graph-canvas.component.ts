@@ -108,14 +108,21 @@ const LAYOUT_STORE = 'ideate.graphLayout.v3';
     }
     :host ::ng-deep ng-diagram-canvas { top: 0 !important; background: transparent !important; }
     :host ::ng-deep .ng-diagram-node-wrapper:not(.ng-diagram-node-selected) {
-      opacity: 0.92;
+      opacity: 0.7;
     }
     :host ::ng-deep .ng-diagram-node-wrapper.ng-diagram-node-selected {
       z-index: 8;
       opacity: 1;
+      filter: none;
       box-shadow:
-        0 0 0 2px var(--mt-selection-border, var(--primary-color)),
-        0 0 0 6px color-mix(in srgb, var(--mt-selection-border, var(--primary-color)) 28%, transparent) !important;
+        0 0 0 3px var(--mt-selection-border, var(--primary-color)),
+        0 0 0 9px color-mix(in srgb, var(--mt-selection-border, var(--primary-color)) 34%, transparent) !important;
+    }
+    :host ::ng-deep .ng-diagram-node-selected .card,
+    :host ::ng-deep ideate-diagram-object-node .node.is-selected .card {
+      background: color-mix(in srgb, var(--mt-primary, #10b981) 28%, var(--mt-surface-card, #fff)) !important;
+      border-color: var(--mt-primary, var(--primary-color)) !important;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mt-primary, #10b981) 55%, transparent);
     }
     :host ::ng-deep .ng-diagram-edge.ng-diagram-edge-selected path,
     :host ::ng-deep .ng-diagram-edge-selected path {

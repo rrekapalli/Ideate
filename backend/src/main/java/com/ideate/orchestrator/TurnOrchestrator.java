@@ -73,6 +73,7 @@ public class TurnOrchestrator {
     private final ConversationCacheService cacheService;
     private final AttachmentService attachments;
     private final com.ideate.search.WebSearchService webSearch;
+    private final com.ideate.search.ReferenceService references;
     private final com.ideate.harness.HarnessService harness;
     private final com.ideate.reports.ReportService reports;
     private final ConversationGraphHydrator hydrator = new ConversationGraphHydrator();
@@ -88,6 +89,7 @@ public class TurnOrchestrator {
                             IdeateProperties properties, JdbcTemplate jdbc, ObjectMapper mapper,
                             EmbedService embedService, ConversationCacheService cacheService,
                             AttachmentService attachments, com.ideate.search.WebSearchService webSearch,
+                            com.ideate.search.ReferenceService references,
                             com.ideate.harness.HarnessService harness, com.ideate.reports.ReportService reports) {
         this.workspaces = workspaces;
         this.transcript = transcript;
@@ -105,6 +107,7 @@ public class TurnOrchestrator {
         this.cacheService = cacheService;
         this.attachments = attachments;
         this.webSearch = webSearch;
+        this.references = references;
         this.harness = harness;
         this.reports = reports;
     }
@@ -136,6 +139,7 @@ public class TurnOrchestrator {
         }
         var userMsg = transcript.append(workspaceId, branchId, "user", content, mode,
                 talkRootId, parentId, request.editedFromId());
+        references.captureFromMessage(workspaceId, userMsg.id(), content);
         if (!attachmentIds.isEmpty()) {
             attachments.linkToMessage(workspaceId, attachmentIds, userMsg.id());
         }
@@ -198,6 +202,7 @@ public class TurnOrchestrator {
             if (request.search()) {
                 webSearch.persistCitations(workspaceId, assistantMsg.id());
             }
+            references.captureFromMessage(workspaceId, assistantMsg.id(), assistantText);
             String generatedBy = target.provider() + ":" + target.model();
             List<String> createdIds = new ArrayList<>();
             boolean holdWrites = request.compareGroupId() != null && !request.compareGroupId().isBlank()
@@ -565,6 +570,10 @@ public class TurnOrchestrator {
                     case "web_search" -> {
                         webSearch.searchForTurn(workspaceId, args.path("query").asText(""));
                         webSearch.persistCitations(workspaceId, assistantMsgId);
+                        var cited = transcript.get(assistantMsgId);
+                        if (cited != null) {
+                            references.captureFromMessage(workspaceId, assistantMsgId, cited.content());
+                        }
                     }
                     case "talk_branch" -> {
                         String parent = textOrNull(args, "parentMessageId");

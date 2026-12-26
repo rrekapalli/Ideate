@@ -40,6 +40,12 @@ import { ShellContextService } from '../shell/shell-context.service';
             <span class="btn-label">Talk</span>
           </button>
         </li>
+        <li>
+          <button type="button" class="nav-icon-btn" [class.active]="shell.leftDrawer() === 'references'" title="References" (click)="shell.toggleLeft('references')">
+            <mt-icon name="bookmark" [size]="14" />
+            <span class="btn-label">Refs</span>
+          </button>
+        </li>
       </ul>
       <ul class="nav-menu nav-menu--end">
         <li>

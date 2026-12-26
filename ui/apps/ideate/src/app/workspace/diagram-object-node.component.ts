@@ -34,12 +34,17 @@ export type DiagramObjectData = { label: string; object: IdeaObject };
     .port-top { top: 0; left: 50%; transform: translate(-50%, -50%); }
     .port-bottom { bottom: 0; left: 50%; transform: translate(-50%, 50%); }
     .node.is-selected {
-      outline: 2px solid var(--mt-selection-border, var(--primary-color, var(--mt-primary)));
-      outline-offset: 2px;
+      outline: 3px solid var(--mt-selection-border, var(--primary-color, var(--mt-primary)));
+      outline-offset: 3px;
       border-radius: var(--mt-panel-border-radius, 2px);
       box-shadow:
-        0 0 0 5px color-mix(in srgb, var(--mt-selection-border, var(--primary-color)) 32%, transparent),
-        var(--mt-focus-ring);
+        0 0 0 8px color-mix(in srgb, var(--mt-selection-border, var(--primary-color)) 38%, transparent),
+        0 10px 24px color-mix(in srgb, var(--mt-primary, #10b981) 28%, transparent);
+    }
+    .node.is-selected ::ng-deep .card {
+      background: color-mix(in srgb, var(--mt-primary, #10b981) 24%, var(--mt-surface-card, #fff)) !important;
+      border-color: var(--mt-primary, var(--primary-color)) !important;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mt-primary, #10b981) 50%, transparent);
     }
     .mark {
       position: absolute;
